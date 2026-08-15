@@ -78,6 +78,7 @@ func readPNG(filename string) (image.Image, error) {
 		return nil, err
 	}
 	defer f.Close()
+
 	return Decode(f)
 }
 
@@ -106,15 +107,17 @@ var fakegAMAs = map[string]string{
 	"ftbbn0g02": "gAMA {0.45455}\n",
 }
 
-// fakeIHDRUsings maps from filenames to fake IHDR "using" lines for our
-// approximation to the sng command-line tool. The PNG model is that
-// transparency (in the tRNS chunk) is separate to the color/grayscale/palette
-// color model (in the IHDR chunk). The Go model is that the concrete
-// image.Image type returned by png.Decode, such as image.RGBA (with all pixels
-// having 100% alpha) or image.NRGBA, encapsulates whether or not the image has
-// transparency. This map is a hack to work around the fact that the Go model
-// can't otherwise discriminate PNG's "IHDR says color (with no alpha) but tRNS
-// says alpha" and "IHDR says color with alpha".
+/*
+fakeIHDRUsings maps from filenames to fake IHDR "using" lines
+for our approximation to the sng command-line tool.
+The PNG model is that transparency (in the tRNS chunk)
+is separate to the color/grayscale/palette color model (in the IHDR chunk).
+The Go model is that the concrete image.Image type returned by png.Decode,
+such as image.RGBA (with all pixels having 100% alpha) or image.NRGBA,
+encapsulates whether or not the image has transparency.
+This map is a hack to work around the fact that the Go model can't otherwise discriminate PNG's
+"IHDR says color (with no alpha) but tRNS says alpha" and "IHDR says color with alpha".
+*/
 var fakeIHDRUsings = map[string]string{
 	"ftbbn0g01": "    using grayscale;\n",
 	"ftbbn0g02": "    using grayscale;\n",
@@ -128,50 +131,67 @@ var fakeIHDRUsings = map[string]string{
 // An approximation of the sng command-line tool.
 func sng(w io.WriteCloser, filename string, png image.Image) {
 	defer w.Close()
+
 	bounds := png.Bounds()
 	cm := png.ColorModel()
+
 	var bitdepth int
+
 	switch cm {
 	case color.RGBAModel, color.NRGBAModel, color.AlphaModel, color.GrayModel:
 		bitdepth = 8
+
 	default:
 		bitdepth = 16
 	}
+
 	cpm, _ := cm.(color.Palette)
+
 	var paletted *image.Paletted
+
 	if cpm != nil {
 		switch {
 		case len(cpm) <= 2:
 			bitdepth = 1
+
 		case len(cpm) <= 4:
 			bitdepth = 2
+
 		case len(cpm) <= 16:
 			bitdepth = 4
+
 		default:
 			bitdepth = 8
 		}
+
 		paletted = png.(*image.Paletted)
 	}
 
 	// Write the filename and IHDR.
 	io.WriteString(w, "#SNG: from "+filename+".png\nIHDR {\n")
 	fmt.Fprintf(w, "    width: %d; height: %d; bitdepth: %d;\n", bounds.Dx(), bounds.Dy(), bitdepth)
+
 	if s, ok := fakeIHDRUsings[filename]; ok {
 		io.WriteString(w, s)
 	} else {
 		switch {
 		case cm == color.RGBAModel, cm == color.RGBA64Model:
 			io.WriteString(w, "    using color;\n")
+
 		case cm == color.NRGBAModel, cm == color.NRGBA64Model:
 			io.WriteString(w, "    using color alpha;\n")
+
 		case cm == color.GrayModel, cm == color.Gray16Model:
 			io.WriteString(w, "    using grayscale;\n")
+
 		case cpm != nil:
 			io.WriteString(w, "    using color palette;\n")
+
 		default:
 			io.WriteString(w, "unknown PNG decoder color model\n")
 		}
 	}
+
 	io.WriteString(w, "}\n")
 
 	// We fake a gAMA chunk. The test files have a gAMA chunk but the go PNG
@@ -185,70 +205,93 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 
 	// Write the PLTE and tRNS (if applicable).
 	useTransparent := false
+
 	if cpm != nil {
 		lastAlpha := -1
+
 		io.WriteString(w, "PLTE {\n")
+
 		for i, c := range cpm {
 			var r, g, b, a uint8
+
 			switch c := c.(type) {
 			case color.RGBA:
 				r, g, b, a = c.R, c.G, c.B, 0xff
+
 			case color.NRGBA:
 				r, g, b, a = c.R, c.G, c.B, c.A
+
 			default:
 				panic("unknown palette color type")
 			}
+
 			if a != 0xff {
 				lastAlpha = i
 			}
+
 			fmt.Fprintf(w, "    (%3d,%3d,%3d)     # rgb = (0x%02x,0x%02x,0x%02x)\n", r, g, b, r, g, b)
 		}
+
 		io.WriteString(w, "}\n")
+
 		if s, ok := fakebKGDs[filename]; ok {
 			io.WriteString(w, s)
 		}
+
 		if lastAlpha != -1 {
 			io.WriteString(w, "tRNS {\n")
+
 			for i := 0; i <= lastAlpha; i++ {
 				_, _, _, a := cpm[i].RGBA()
 				a >>= 8
 				fmt.Fprintf(w, " %d", a)
 			}
+
 			io.WriteString(w, "}\n")
 		}
 	} else if strings.HasPrefix(filename, "ft") {
 		if s, ok := fakebKGDs[filename]; ok {
 			io.WriteString(w, s)
 		}
-		// We fake a tRNS chunk. The test files' grayscale and truecolor
-		// transparent images all have their top left corner transparent.
+
+		// We fake a tRNS chunk. The test files' grayscale
+		// and truecolor transparent images all have their top left corner transparent.
 		switch c := png.At(0, 0).(type) {
 		case color.NRGBA:
 			if c.A == 0 {
 				useTransparent = true
+
 				io.WriteString(w, "tRNS {\n")
+
 				switch filename {
 				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
-					// The standard image package doesn't have a "gray with
-					// alpha" type. Instead, we use an image.NRGBA.
+					// The standard image package doesn't have a "gray with alpha" type.
+					// Instead, we use an image.NRGBA.
 					fmt.Fprintf(w, "    gray: %d;\n", c.R)
+
 				default:
 					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
 				}
+
 				io.WriteString(w, "}\n")
 			}
+
 		case color.NRGBA64:
 			if c.A == 0 {
 				useTransparent = true
+
 				io.WriteString(w, "tRNS {\n")
+
 				switch filename {
 				case "ftbwn0g16":
-					// The standard image package doesn't have a "gray16 with
-					// alpha" type. Instead, we use an image.NRGBA64.
+					// The standard image package doesn't have a "gray16 with alpha" type.
+					// Instead, we use an image.NRGBA64.
 					fmt.Fprintf(w, "    gray: %d;\n", c.R)
+
 				default:
 					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
 				}
+
 				io.WriteString(w, "}\n")
 			}
 		}
@@ -256,6 +299,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 
 	// Write the IMAGE.
 	io.WriteString(w, "IMAGE {\n    pixels hex\n")
+
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		switch {
 		case cm == color.GrayModel:
@@ -263,27 +307,33 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 				gray := png.At(x, y).(color.Gray)
 				fmt.Fprintf(w, "%02x", gray.Y)
 			}
+
 		case cm == color.Gray16Model:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				gray16 := png.At(x, y).(color.Gray16)
 				fmt.Fprintf(w, "%04x ", gray16.Y)
 			}
+
 		case cm == color.RGBAModel:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				rgba := png.At(x, y).(color.RGBA)
 				fmt.Fprintf(w, "%02x%02x%02x ", rgba.R, rgba.G, rgba.B)
 			}
+
 		case cm == color.RGBA64Model:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				rgba64 := png.At(x, y).(color.RGBA64)
 				fmt.Fprintf(w, "%04x%04x%04x ", rgba64.R, rgba64.G, rgba64.B)
 			}
+
 		case cm == color.NRGBAModel:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				nrgba := png.At(x, y).(color.NRGBA)
+
 				switch filename {
 				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
 					fmt.Fprintf(w, "%02x", nrgba.R)
+
 				default:
 					if useTransparent {
 						fmt.Fprintf(w, "%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B)
@@ -292,12 +342,15 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 					}
 				}
 			}
+
 		case cm == color.NRGBA64Model:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				nrgba64 := png.At(x, y).(color.NRGBA64)
+
 				switch filename {
 				case "ftbwn0g16":
 					fmt.Fprintf(w, "%04x ", nrgba64.R)
+
 				default:
 					if useTransparent {
 						fmt.Fprintf(w, "%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B)
@@ -306,27 +359,35 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 					}
 				}
 			}
+
 		case cpm != nil:
 			var b, c int
+
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				b = b<<uint(bitdepth) | int(paletted.ColorIndexAt(x, y))
 				c++
+
 				if c == 8/bitdepth {
 					fmt.Fprintf(w, "%02x", b)
+
 					b = 0
 					c = 0
 				}
 			}
+
 			if c != 0 {
 				for c != 8/bitdepth {
 					b = b << uint(bitdepth)
 					c++
 				}
+
 				fmt.Fprintf(w, "%02x", b)
 			}
 		}
+
 		io.WriteString(w, "\n")
 	}
+
 	io.WriteString(w, "}\n")
 }
 
@@ -335,11 +396,13 @@ func TestReader(t *testing.T) {
 	if testing.Short() {
 		names = filenamesShort
 	}
+
 	for _, fn := range names {
 		// Read the .png file.
 		img, err := readPNG("testdata/pngsuite/" + fn + ".png")
 		if err != nil {
 			t.Error(fn, err)
+
 			continue
 		}
 
@@ -350,34 +413,43 @@ func TestReader(t *testing.T) {
 			if c.R != 0x11a7 || c.G != 0x11a7 || c.B != 0x11a7 || c.A != 0x1085 {
 				t.Error(fn, fmt.Errorf("wrong pixel value at (2, 1): %x", c))
 			}
+
 			continue
 		}
 
 		piper, pipew := io.Pipe()
 		pb := bufio.NewScanner(piper)
+
 		go sng(pipew, fn, img)
+
 		defer piper.Close()
 
 		// Read the .sng file.
 		sf, err := os.Open("testdata/pngsuite/" + fn + ".sng")
 		if err != nil {
 			t.Error(fn, err)
+
 			continue
 		}
 		defer sf.Close()
+
 		sb := bufio.NewScanner(sf)
 
 		// Compare the two, in SNG format, line by line.
 		for {
 			pdone := !pb.Scan()
 			sdone := !sb.Scan()
+
 			if pdone && sdone {
 				break
 			}
+
 			if pdone || sdone {
 				t.Errorf("%s: Different sizes", fn)
+
 				break
 			}
+
 			ps := pb.Text()
 			ss := sb.Text()
 
@@ -397,12 +469,15 @@ func TestReader(t *testing.T) {
 
 			if ps != ss {
 				t.Errorf("%s: Mismatch\n%s\nversus\n%s\n", fn, ps, ss)
+
 				break
 			}
 		}
+
 		if pb.Err() != nil {
 			t.Error(fn, pb.Err())
 		}
+
 		if sb.Err() != nil {
 			t.Error(fn, sb.Err())
 		}
@@ -424,11 +499,14 @@ func TestReaderError(t *testing.T) {
 		img, err := readPNG("testdata/" + tt.file)
 		if err == nil {
 			t.Errorf("decoding %s: missing error", tt.file)
+
 			continue
 		}
+
 		if !strings.Contains(err.Error(), tt.err) {
 			t.Errorf("decoding %s: %s, want %s", tt.file, err, tt.err)
 		}
+
 		if img != nil {
 			t.Errorf("decoding %s: have image + error", tt.file)
 		}
@@ -440,21 +518,28 @@ func TestPalettedDecodeConfig(t *testing.T) {
 		f, err := os.Open("testdata/pngsuite/" + fn + ".png")
 		if err != nil {
 			t.Errorf("%s: open failed: %v", fn, err)
+
 			continue
 		}
 		defer f.Close()
+
 		cfg, err := DecodeConfig(f)
 		if err != nil {
 			t.Errorf("%s: %v", fn, err)
+
 			continue
 		}
+
 		pal, ok := cfg.ColorModel.(color.Palette)
 		if !ok {
 			t.Errorf("%s: expected paletted color model", fn)
+
 			continue
 		}
+
 		if pal == nil {
 			t.Errorf("%s: palette not initialized", fn)
+
 			continue
 		}
 	}
@@ -465,10 +550,12 @@ func TestInterlaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	b, err := readPNG("testdata/gray-gradient.interlaced.png")
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if !reflect.DeepEqual(a, b) {
 		t.Fatalf("decodings differ:\nnon-interlaced:\n%#v\ninterlaced:\n%#v", a, b)
 	}
@@ -483,6 +570,7 @@ func TestIncompleteIDATOnRowBoundary(t *testing.T) {
 		idat = "\x00\x00\x00\x0eIDAT\x78\x9c\x62\x62\x00\x04\x00\x00\xff\xff\x00\x06\x00\x03\xfa\xd0\x59\xae"
 		iend = "\x00\x00\x00\x00IEND\xae\x42\x60\x82"
 	)
+
 	_, err := Decode(strings.NewReader(pngHeader + ihdr + idat + iend))
 	if err == nil {
 		t.Fatal("got nil error, want non-nil")
@@ -498,6 +586,7 @@ func TestTrailingIDATChunks(t *testing.T) {
 		idatZero  = "\x00\x00\x00\x00IDAT\x35\xaf\x06\x1e"
 		iend      = "\x00\x00\x00\x00IEND\xae\x42\x60\x82"
 	)
+
 	_, err := Decode(strings.NewReader(pngHeader + ihdr + idatWhite + idatZero + iend))
 	if err != nil {
 		t.Fatalf("decoding valid image: %v", err)
@@ -511,6 +600,7 @@ func TestTrailingIDATChunks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("trailing IDAT not ignored: %v", err)
 	}
+
 	if img.At(0, 0) == (color.Gray{0}) {
 		t.Fatal("decoded image from trailing IDAT chunk")
 	}
@@ -536,38 +626,52 @@ func TestMultipletRNSChunks(t *testing.T) {
 		idat = "\x00\x00\x00\x0eIDAT\x78\x9c\x62\x62\x00\x04\x00\x00\xff\xff\x00\x06\x00\x03\xfa\xd0\x59\xae"
 		iend = "\x00\x00\x00\x00IEND\xae\x42\x60\x82"
 	)
-	for i := 0; i < 4; i++ {
+
+	for i := range 4 {
 		var b []byte
+
 		b = append(b, pngHeader...)
 		b = append(b, ihdr...)
 		b = append(b, plte...)
-		for j := 0; j < i; j++ {
+
+		for range i {
 			b = append(b, trns...)
 		}
+
 		b = append(b, idat...)
 		b = append(b, iend...)
 
 		var want color.Color
+
 		m, err := Decode(bytes.NewReader(b))
+
 		switch i {
 		case 0:
 			if err != nil {
 				t.Errorf("%d tRNS chunks: %v", i, err)
+
 				continue
 			}
+
 			want = color.RGBA{0xff, 0x00, 0x00, 0xff}
+
 		case 1:
 			if err != nil {
 				t.Errorf("%d tRNS chunks: %v", i, err)
+
 				continue
 			}
+
 			want = color.NRGBA{0xff, 0x00, 0x00, 0x7f}
+
 		default:
 			if err == nil {
 				t.Errorf("%d tRNS chunks: got nil error, want non-nil", i)
 			}
+
 			continue
 		}
+
 		if got := m.At(0, 0); got != want {
 			t.Errorf("%d tRNS chunks: got %T %v, want %T %v", i, got, got, want, want)
 		}
@@ -580,6 +684,7 @@ func TestUnknownChunkLengthUnderflow(t *testing.T) {
 		0xd3, 0x11, 0x9a, 0x73, 0x00, 0x00, 0xf8, 0x1e, 0xf3, 0x2e, 0x00, 0x00,
 		0x01, 0x00, 0xff, 0xff, 0xff, 0xff, 0x07, 0xf4, 0x7c, 0x55, 0x04, 0x1a,
 		0xd3}
+
 	_, err := Decode(bytes.NewReader(data))
 	if err == nil {
 		t.Errorf("Didn't fail reading an unknown chunk with length 0xffffffff")
@@ -591,6 +696,7 @@ func TestPaletted8OutOfRangePixel(t *testing.T) {
 	img, err := readPNG("testdata/invalid-palette.png")
 	if err != nil {
 		t.Errorf("decoding invalid-palette.png: unexpected error %v", err)
+
 		return
 	}
 
@@ -623,8 +729,11 @@ func TestGray8Transparent(t *testing.T) {
 	}
 
 	const hex = "0123456789abcdef"
+
 	var got []byte
+
 	bounds := m.Bounds()
+
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		for x := bounds.Min.X; x < bounds.Max.X; x++ {
 			if r, _, _, a := m.At(x, y).RGBA(); a != 0 {
@@ -641,6 +750,7 @@ func TestGray8Transparent(t *testing.T) {
 				)
 			}
 		}
+
 		got = append(got, '\n')
 	}
 
@@ -746,32 +856,39 @@ func TestDimensionOverflow(t *testing.T) {
 			} else if _, ok := err.(UnsupportedError); !ok {
 				t.Fatalf("Decode: got %v (of type %T), want non-nil error (of type png.UnsupportedError)", err, err)
 			}
+
 			continue
 		} else if err != nil {
 			t.Errorf("i=%d: DecodeConfig: %v", i, err)
+
 			continue
 		} else if cfg.Width != tc.width {
 			t.Errorf("i=%d: width: got %d, want %d", i, cfg.Width, tc.width)
+
 			continue
 		} else if cfg.Height != tc.height {
 			t.Errorf("i=%d: height: got %d, want %d", i, cfg.Height, tc.height)
+
 			continue
 		}
 
 		if nPixels := int64(cfg.Width) * int64(cfg.Height); nPixels > 0x7f000000 {
-			// In theory, calling Decode would succeed, given several gigabytes
-			// of memory. In practice, trying to make a []uint8 big enough to
-			// hold all of the pixels can often result in OOM (out of memory).
-			// OOM is unrecoverable; we can't write a test that passes when OOM
-			// happens. Instead we skip the Decode call (and its tests).
+			/*
+			In theory, calling Decode would succeed, given several gigabytes of memory.
+			In practice, trying to make a []uint8 big enough
+			to hold all of the pixels can often result in OOM (out of memory).
+			OOM is unrecoverable; we can't write a test that passes when OOM happens.
+			Instead we skip the Decode call (and its tests).
+			*/
 			continue
 		} else if testing.Short() {
-			// Even for smaller image dimensions, calling Decode might allocate
-			// 1 GiB or more of memory. This is usually feasible, and we want
-			// to check that calling Decode doesn't panic if there's enough
-			// memory, but we provide a runtime switch (testing.Short) to skip
-			// these if it would OOM. See also http://golang.org/issue/5050
-			// "decoding... images can cause huge memory allocations".
+			/*
+			Even for smaller image dimensions, calling Decode might allocate 1 GiB or more of memory.
+			This is usually feasible, and we want	to check that calling Decode
+			doesn't panic if there's enough memory,
+			but we provide a runtime switch (testing.Short) to skip	these if it would OOM.
+			See also http://golang.org/issue/5050 "decoding... images can cause huge memory allocations".
+			*/
 			continue
 		}
 
@@ -787,16 +904,17 @@ func TestDimensionOverflow(t *testing.T) {
 }
 
 func TestDecodePalettedWithTransparency(t *testing.T) {
-	// These bytes come from https://go.dev/issue/54325
-	//
-	// Per the PNG spec, a PLTE chunk contains 3 (not 4) bytes per palette
-	// entry: RGB (not RGBA). The alpha value comes from the optional tRNS
-	// chunk. Here, the PLTE chunk (0x50, 0x4c, 0x54, 0x45, etc) has 16 entries
-	// (0x30 = 48 bytes) and the tRNS chunk (0x74, 0x52, 0x4e, 0x53, etc) has 1
-	// entry (0x01 = 1 byte) that sets the first palette entry's alpha to zero.
-	//
-	// Both Decode and DecodeConfig should pick up that the first palette
-	// entry's alpha is zero.
+/*
+These bytes come from https://go.dev/issue/54325
+
+Per the PNG spec, a PLTE chunk contains 3 (not 4) bytes per palette entry: RGB (not RGBA).
+The alpha value comes from the optional tRNS chunk.
+Here, the PLTE chunk (0x50, 0x4c, 0x54, 0x45, etc) has 16 entries (0x30 = 48 bytes)
+and the tRNS chunk (0x74, 0x52, 0x4e, 0x53, etc) has 1 entry (0x01 = 1 byte)
+that sets the first palette entry's alpha to zero.
+
+Both Decode and DecodeConfig should pick up that the first palette entry's alpha is zero.
+*/
 	src := []byte{
 		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
 		0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x20, 0x04, 0x03, 0x00, 0x00, 0x00, 0x81, 0x54, 0x67,
@@ -849,6 +967,7 @@ func (dirtyPool) Get(size int) []byte {
 	for i := range b {
 		b[i] = 0xff
 	}
+
 	return b
 }
 
@@ -857,8 +976,11 @@ func (dirtyPool) Put([]byte) {}
 // pngChunk assembles a single PNG chunk (length, type, data, CRC).
 func pngChunk(typ string, data []byte) []byte {
 	out := make([]byte, 0, 12+len(data))
+
 	var buf [4]byte
+
 	binary.BigEndian.PutUint32(buf[:], uint32(len(data)))
+
 	out = append(out, buf[:]...)
 	out = append(out, typ...)
 	out = append(out, data...)
@@ -866,6 +988,7 @@ func pngChunk(typ string, data []byte) []byte {
 	crc.Write([]byte(typ))
 	crc.Write(data)
 	binary.BigEndian.PutUint32(buf[:], crc.Sum32())
+
 	return append(out, buf[:]...)
 }
 
@@ -873,18 +996,23 @@ func pngChunk(typ string, data []byte) []byte {
 // scanlines (a leading filter-type byte followed by width bytes per row).
 func makeGray8PNG(t *testing.T, width, height int, scanlines []byte) []byte {
 	t.Helper()
+
 	ihdr := make([]byte, 13)
 	binary.BigEndian.PutUint32(ihdr[0:4], uint32(width))
 	binary.BigEndian.PutUint32(ihdr[4:8], uint32(height))
+
 	ihdr[8] = 8 // bit depth
 	ihdr[9] = 0 // color type: grayscale
 	// ihdr[10..12] compression/filter/interlace default to 0.
 
 	var comp bytes.Buffer
+
 	zw := zlib.NewWriter(&comp)
+
 	if _, err := zw.Write(scanlines); err != nil {
 		t.Fatal(err)
 	}
+
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -893,6 +1021,7 @@ func makeGray8PNG(t *testing.T, width, height int, scanlines []byte) []byte {
 	out = append(out, pngChunk("IHDR", ihdr)...)
 	out = append(out, pngChunk("IDAT", comp.Bytes())...)
 	out = append(out, pngChunk("IEND", nil)...)
+
 	return out
 }
 
@@ -912,6 +1041,7 @@ func TestDecoderBufferPoolFirstRowFilters(t *testing.T) {
 		{"Average", ftAverage},
 		{"Paeth", ftPaeth},
 	}
+
 	for _, f := range filters {
 		t.Run(f.name, func(t *testing.T) {
 			scanline := append([]byte{f.filter}, payload...)
@@ -921,11 +1051,14 @@ func TestDecoderBufferPoolFirstRowFilters(t *testing.T) {
 			if err != nil {
 				t.Fatalf("reference decode: %v", err)
 			}
+
 			dec := Decoder{BufferPool: dirtyPool{}}
+
 			got, err := dec.Decode(bytes.NewReader(data))
 			if err != nil {
 				t.Fatalf("pooled decode: %v", err)
 			}
+
 			if !reflect.DeepEqual(want, got) {
 				t.Fatalf("pooled decode differs from reference:\nwant %#v\ngot  %#v", want, got)
 			}
@@ -952,15 +1085,19 @@ func TestDecoderBufferPoolInterlaced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	want, err := Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("reference decode: %v", err)
 	}
+
 	dec := Decoder{BufferPool: dirtyPool{}}
+
 	got, err := dec.Decode(bytes.NewReader(data))
 	if err != nil {
 		t.Fatalf("pooled decode: %v", err)
 	}
+
 	if !reflect.DeepEqual(want, got) {
 		t.Fatal("interlaced pooled decode differs from reference")
 	}
@@ -975,15 +1112,19 @@ func TestDecoderBufferPoolRoundtrip(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			want, err := Decode(bytes.NewReader(data))
 			if err != nil {
 				t.Fatalf("reference decode: %v", err)
 			}
+
 			dec := Decoder{BufferPool: dirtyPool{}}
+
 			got, err := dec.Decode(bytes.NewReader(data))
 			if err != nil {
 				t.Fatalf("pooled decode: %v", err)
 			}
+
 			if !reflect.DeepEqual(want, got) {
 				t.Fatal("pooled decode differs from reference")
 			}
@@ -996,13 +1137,16 @@ func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	cfg, err := DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		b.Fatal(err)
 	}
+
 	b.SetBytes(int64(cfg.Width * cfg.Height * bytesPerPixel))
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Decode(bytes.NewReader(data))
 	}
@@ -1038,14 +1182,17 @@ func BenchmarkDecodeInterlacing(b *testing.B) {
 // notably the 16-bit color types.
 func benchmarkDecodeImage(b *testing.B, m image.Image, bytesPerPixel int) {
 	var buf bytes.Buffer
+
 	if err := Encode(&buf, m); err != nil {
 		b.Fatal(err)
 	}
+
 	data := buf.Bytes()
 	bd := m.Bounds()
 	b.SetBytes(int64(bd.Dx() * bd.Dy() * bytesPerPixel))
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		if _, err := Decode(bytes.NewReader(data)); err != nil {
 			b.Fatal(err)
@@ -1055,20 +1202,25 @@ func benchmarkDecodeImage(b *testing.B, m image.Image, bytesPerPixel int) {
 
 func BenchmarkDecodeGray16(b *testing.B) {
 	const w, h = 640, 480
+
 	m := image.NewGray16(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+
+	for y := range h {
+		for x := range w {
 			m.SetGray16(x, y, color.Gray16{Y: uint16((x*131 + y*17) & 0xffff)})
 		}
 	}
+
 	benchmarkDecodeImage(b, m, 2)
 }
 
 func BenchmarkDecodeRGBA64(b *testing.B) {
 	const w, h = 640, 480
+
 	m := image.NewRGBA64(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+
+	for y := range h {
+		for x := range w {
 			m.SetRGBA64(x, y, color.RGBA64{
 				R: uint16(x * 97),
 				G: uint16(y * 131),
@@ -1077,14 +1229,17 @@ func BenchmarkDecodeRGBA64(b *testing.B) {
 			})
 		}
 	}
+
 	benchmarkDecodeImage(b, m, 8)
 }
 
 func BenchmarkDecodeNRGBA64(b *testing.B) {
 	const w, h = 640, 480
+
 	m := image.NewNRGBA64(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+
+	for y := range h {
+		for x := range w {
 			m.SetNRGBA64(x, y, color.NRGBA64{
 				R: uint16(x * 97),
 				G: uint16(y * 131),
@@ -1093,8 +1248,10 @@ func BenchmarkDecodeNRGBA64(b *testing.B) {
 			})
 		}
 	}
+
 	if m.Opaque() {
 		b.Fatal("expected image not to be opaque")
 	}
+
 	benchmarkDecodeImage(b, m, 8)
 }

@@ -15,6 +15,7 @@ func randBytes(n int, r *rand.Rand) []byte {
 	for i := range b {
 		b[i] = byte(r.Intn(256))
 	}
+
 	return b
 }
 
@@ -24,6 +25,7 @@ func refAbs8(d byte) int {
 	if d < 128 {
 		return int(d)
 	}
+
 	return 256 - int(d)
 }
 
@@ -32,12 +34,16 @@ func TestAddInto(t *testing.T) {
 	for _, n := range testLengths {
 		dst := randBytes(n, r)
 		src := randBytes(n, r)
+
 		got := append([]byte(nil), dst...)
 		want := append([]byte(nil), dst...)
+
 		AddInto(got, src)
-		for i := 0; i < n; i++ {
+
+		for i := range n {
 			want[i] += src[i]
 		}
+
 		if !bytes.Equal(got, want) {
 			t.Fatalf("AddInto n=%d:\n got %x\nwant %x", n, got, want)
 		}
@@ -52,11 +58,13 @@ func TestSubAndSumAbs(t *testing.T) {
 		gotDst := make([]byte, n)
 		wantDst := make([]byte, n)
 		wantSum := 0
-		for i := 0; i < n; i++ {
+
+		for i := range n {
 			d := a[i] - b[i]
 			wantDst[i] = d
 			wantSum += refAbs8(d)
 		}
+
 		gotSum := SubAndSumAbs(gotDst, a, b)
 		if gotSum != wantSum || !bytes.Equal(gotDst, wantDst) {
 			t.Fatalf("SubAndSumAbs n=%d: sum got %d want %d\n dst got %x\n    want %x",
@@ -76,12 +84,14 @@ func TestExpandRGBToRGBA(t *testing.T) {
 		got := make([]byte, px*4)
 		want := make([]byte, px*4)
 		ExpandRGBToRGBA(got, src, px)
-		for i := 0; i < px; i++ {
+
+		for i := range px {
 			want[4*i+0] = src[3*i+0]
 			want[4*i+1] = src[3*i+1]
 			want[4*i+2] = src[3*i+2]
 			want[4*i+3] = 0xff
 		}
+
 		if !bytes.Equal(got, want) {
 			t.Fatalf("ExpandRGBToRGBA px=%d:\n got %x\nwant %x", px, got, want)
 		}
@@ -96,11 +106,13 @@ func TestCompactRGBAToRGB(t *testing.T) {
 		got := bytes.Repeat([]byte{0xAB}, px*3)
 		want := bytes.Repeat([]byte{0xAB}, px*3)
 		CompactRGBAToRGB(got, src, px)
-		for i := 0; i < px; i++ {
+
+		for i := range px {
 			want[3*i+0] = src[4*i+0]
 			want[3*i+1] = src[4*i+1]
 			want[3*i+2] = src[4*i+2]
 		}
+
 		if !bytes.Equal(got, want) {
 			t.Fatalf("CompactRGBAToRGB px=%d:\n got %x\nwant %x", px, got, want)
 		}

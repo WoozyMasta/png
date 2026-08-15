@@ -11,10 +11,9 @@ func abs(x int) int {
 	// m := -1 if x < 0. m := 0 otherwise.
 	m := x >> (intSize - 1)
 
-	// In two's complement representation, the negative number
-	// of any number (except the smallest one) can be computed
-	// by flipping all the bits and add 1. This is faster than
-	// code with a branch.
+	// In two's complement representation, the negative number of any number
+	// (except the smallest one) can be computed by flipping all the bits and add 1.
+	// This is faster than code with a branch.
 	// See Hacker's Delight, section 2-4.
 	return (x ^ m) - m
 }
@@ -34,11 +33,13 @@ func paeth(a, b, c uint8) uint8 {
 	pc = abs(pa + pb)
 	pa = abs(pa)
 	pb = abs(pb)
+
 	if pa <= pb && pa <= pc {
 		return a
 	} else if pb <= pc {
 		return b
 	}
+
 	return c
 }
 
@@ -48,10 +49,13 @@ func filterPaeth(cdat, pdat []byte, bytesPerPixel int) {
 	switch {
 	case bytesPerPixel == 1:
 		filterPaeth1(cdat, pdat)
+
 	case bytesPerPixel == 3 && len(cdat)%3 == 0:
 		filterPaeth3(cdat, pdat)
+
 	case bytesPerPixel == 4 && len(cdat)%4 == 0:
 		filterPaeth4(cdat, pdat)
+
 	default:
 		filterPaethGeneric(cdat, pdat, bytesPerPixel)
 	}
@@ -60,13 +64,15 @@ func filterPaeth(cdat, pdat []byte, bytesPerPixel int) {
 // filterPaeth1 for 1 byte per pixel
 func filterPaeth1(cdat, pdat []byte) {
 	var a, c int
-	for j := 0; j < len(cdat); j++ {
+
+	for j := range cdat {
 		b := int(pdat[j])
 		pa := b - c
 		pb := a - c
 		pc := abs(pa + pb)
 		pa = abs(pa)
 		pb = abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a = b
@@ -74,6 +80,7 @@ func filterPaeth1(cdat, pdat []byte) {
 				a = c
 			}
 		}
+
 		a += int(cdat[j])
 		a &= 0xff
 		cdat[j] = uint8(a)
@@ -84,6 +91,7 @@ func filterPaeth1(cdat, pdat []byte) {
 // filterPaeth3 for 3 bytes per pixel
 func filterPaeth3(cdat, pdat []byte) {
 	var a0, a1, a2, c0, c1, c2 int
+
 	for j := 0; j < len(cdat); j += 3 {
 		b0 := int(pdat[j])
 		b1 := int(pdat[j+1])
@@ -93,6 +101,7 @@ func filterPaeth3(cdat, pdat []byte) {
 		pb := a0 - c0
 		pc := abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a0 = b0
@@ -100,6 +109,7 @@ func filterPaeth3(cdat, pdat []byte) {
 				a0 = c0
 			}
 		}
+
 		a0 += int(cdat[j])
 		a0 &= 0xff
 		cdat[j] = uint8(a0)
@@ -109,6 +119,7 @@ func filterPaeth3(cdat, pdat []byte) {
 		pb = a1 - c1
 		pc = abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a1 = b1
@@ -116,6 +127,7 @@ func filterPaeth3(cdat, pdat []byte) {
 				a1 = c1
 			}
 		}
+
 		a1 += int(cdat[j+1])
 		a1 &= 0xff
 		cdat[j+1] = uint8(a1)
@@ -125,6 +137,7 @@ func filterPaeth3(cdat, pdat []byte) {
 		pb = a2 - c2
 		pc = abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a2 = b2
@@ -132,6 +145,7 @@ func filterPaeth3(cdat, pdat []byte) {
 				a2 = c2
 			}
 		}
+
 		a2 += int(cdat[j+2])
 		a2 &= 0xff
 		cdat[j+2] = uint8(a2)
@@ -142,6 +156,7 @@ func filterPaeth3(cdat, pdat []byte) {
 // filterPaeth4 for 4 bytes per pixel
 func filterPaeth4(cdat, pdat []byte) {
 	var a0, a1, a2, a3, c0, c1, c2, c3 int
+
 	for j := 0; j < len(cdat); j += 4 {
 		b0 := int(pdat[j])
 		b1 := int(pdat[j+1])
@@ -152,6 +167,7 @@ func filterPaeth4(cdat, pdat []byte) {
 		pb := a0 - c0
 		pc := abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a0 = b0
@@ -159,6 +175,7 @@ func filterPaeth4(cdat, pdat []byte) {
 				a0 = c0
 			}
 		}
+
 		a0 += int(cdat[j])
 		a0 &= 0xff
 		cdat[j] = uint8(a0)
@@ -168,6 +185,7 @@ func filterPaeth4(cdat, pdat []byte) {
 		pb = a1 - c1
 		pc = abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a1 = b1
@@ -175,6 +193,7 @@ func filterPaeth4(cdat, pdat []byte) {
 				a1 = c1
 			}
 		}
+
 		a1 += int(cdat[j+1])
 		a1 &= 0xff
 		cdat[j+1] = uint8(a1)
@@ -184,6 +203,7 @@ func filterPaeth4(cdat, pdat []byte) {
 		pb = a2 - c2
 		pc = abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a2 = b2
@@ -191,6 +211,7 @@ func filterPaeth4(cdat, pdat []byte) {
 				a2 = c2
 			}
 		}
+
 		a2 += int(cdat[j+2])
 		a2 &= 0xff
 		cdat[j+2] = uint8(a2)
@@ -200,6 +221,7 @@ func filterPaeth4(cdat, pdat []byte) {
 		pb = a3 - c3
 		pc = abs(pa + pb)
 		pa, pb = abs(pa), abs(pb)
+
 		if pa > pb || pa > pc {
 			if pb <= pc {
 				a3 = b3
@@ -207,6 +229,7 @@ func filterPaeth4(cdat, pdat []byte) {
 				a3 = c3
 			}
 		}
+
 		a3 += int(cdat[j+3])
 		a3 &= 0xff
 		cdat[j+3] = uint8(a3)
@@ -217,8 +240,10 @@ func filterPaeth4(cdat, pdat []byte) {
 // filterPaethGeneric for generic bytes per pixel
 func filterPaethGeneric(cdat, pdat []byte, bytesPerPixel int) {
 	var a, b, c, pa, pb, pc int
-	for i := 0; i < bytesPerPixel; i++ {
+
+	for i := range bytesPerPixel {
 		a, c = 0, 0
+
 		for j := i; j < len(cdat); j += bytesPerPixel {
 			b = int(pdat[j])
 			pa = b - c
@@ -226,6 +251,7 @@ func filterPaethGeneric(cdat, pdat []byte, bytesPerPixel int) {
 			pc = abs(pa + pb)
 			pa = abs(pa)
 			pb = abs(pb)
+
 			if pa > pb || pa > pc {
 				if pb <= pc {
 					a = b
@@ -233,6 +259,7 @@ func filterPaethGeneric(cdat, pdat []byte, bytesPerPixel int) {
 					a = c
 				}
 			}
+
 			a += int(cdat[j])
 			a &= 0xff
 			cdat[j] = uint8(a)

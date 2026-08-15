@@ -12,8 +12,10 @@ func AddInto(dst, src []byte) {
 	n := len(dst)
 	blocks := n &^ 15
 	done := 0
+
 	if hasSSE2 && blocks > 0 {
 		addIntoBlocks(dst, src)
+
 		done = blocks
 	}
 
@@ -29,8 +31,11 @@ func AddInto(dst, src []byte) {
 func SubAndSumAbs(dst, a, b []byte) int {
 	n := len(a)
 	blocks := n &^ 15
+
 	var sum uint64
+
 	done := 0
+
 	if hasSSE2 && blocks > 0 {
 		sum = subSumBlocks(dst, a, b)
 		done = blocks
@@ -39,6 +44,7 @@ func SubAndSumAbs(dst, a, b []byte) int {
 	for i := done; i < n; i++ {
 		d := a[i] - b[i]
 		dst[i] = d
+
 		if d < 128 {
 			sum += uint64(d)
 		} else {

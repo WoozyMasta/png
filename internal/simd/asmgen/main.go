@@ -36,7 +36,9 @@ func main() {
 // Go wrapper finishes the tail.
 func expandRGBToRGBABlocks() {
 	TEXT("expandRGBToRGBABlocks", NOSPLIT, "func(dst, src []byte) int")
-	Doc("expandRGBToRGBABlocks converts whole groups of 4 RGB pixels to RGBA (alpha 0xFF) and returns src bytes consumed.")
+	Doc(
+		"expandRGBToRGBABlocks converts whole groups of 4 RGB pixels to RGBA (alpha 0xFF) and returns src bytes consumed.",
+	)
 
 	dst := Load(Param("dst").Base(), GP64())
 	src := Load(Param("src").Base(), GP64())

@@ -97,6 +97,7 @@ func opaque(m image.Image) bool {
 	if o, ok := m.(opaquer); ok {
 		return o.Opaque()
 	}
+
 	b := m.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
@@ -106,6 +107,7 @@ func opaque(m image.Image) bool {
 			}
 		}
 	}
+
 	return true
 }
 
@@ -114,6 +116,7 @@ func abs8(d uint8) int {
 	if d < 128 {
 		return int(d)
 	}
+
 	return 256 - int(d)
 }
 
@@ -121,12 +124,16 @@ func (e *encoder) writeChunk(b []byte, name string) {
 	if e.err != nil {
 		return
 	}
+
 	n := uint32(len(b))
 	if int(n) != len(b) {
 		e.err = UnsupportedError(name + " chunk is too large: " + strconv.Itoa(len(b)))
+
 		return
 	}
+
 	binary.BigEndian.PutUint32(e.header[:4], n)
+
 	e.header[4] = name[0]
 	e.header[5] = name[1]
 	e.header[6] = name[2]
@@ -141,10 +148,12 @@ func (e *encoder) writeChunk(b []byte, name string) {
 	if e.err != nil {
 		return
 	}
+
 	_, e.err = e.w.Write(b)
 	if e.err != nil {
 		return
 	}
+
 	_, e.err = e.w.Write(e.footer[:4])
 }
 
@@ -152,39 +161,50 @@ func (e *encoder) writeIHDR() {
 	b := e.m.Bounds()
 	binary.BigEndian.PutUint32(e.tmp[0:4], uint32(b.Dx()))
 	binary.BigEndian.PutUint32(e.tmp[4:8], uint32(b.Dy()))
+
 	// Set bit depth and color type.
 	switch e.cb {
 	case cbG8:
 		e.tmp[8] = 8
 		e.tmp[9] = ctGrayscale
+
 	case cbTC8:
 		e.tmp[8] = 8
 		e.tmp[9] = ctTrueColor
+
 	case cbP8:
 		e.tmp[8] = 8
 		e.tmp[9] = ctPaletted
+
 	case cbP4:
 		e.tmp[8] = 4
 		e.tmp[9] = ctPaletted
+
 	case cbP2:
 		e.tmp[8] = 2
 		e.tmp[9] = ctPaletted
+
 	case cbP1:
 		e.tmp[8] = 1
 		e.tmp[9] = ctPaletted
+
 	case cbTCA8:
 		e.tmp[8] = 8
 		e.tmp[9] = ctTrueColorAlpha
+
 	case cbG16:
 		e.tmp[8] = 16
 		e.tmp[9] = ctGrayscale
+
 	case cbTC16:
 		e.tmp[8] = 16
 		e.tmp[9] = ctTrueColor
+
 	case cbTCA16:
 		e.tmp[8] = 16
 		e.tmp[9] = ctTrueColorAlpha
 	}
+
 	e.tmp[10] = 0 // default compression method
 	e.tmp[11] = 0 // default filter method
 	e.tmp[12] = 0 // non-interlaced
@@ -194,36 +214,45 @@ func (e *encoder) writeIHDR() {
 func (e *encoder) writePLTEAndTRNS(p color.Palette) {
 	if len(p) < 1 || len(p) > 256 {
 		e.err = FormatError("bad palette length: " + strconv.Itoa(len(p)))
+
 		return
 	}
+
 	last := -1
+
 	for i, c := range p {
 		c1 := color.NRGBAModel.Convert(c).(color.NRGBA)
 		e.tmp[3*i+0] = c1.R
 		e.tmp[3*i+1] = c1.G
 		e.tmp[3*i+2] = c1.B
+
 		if c1.A != 0xff {
 			last = i
 		}
+
 		e.tmp[3*256+i] = c1.A
 	}
+
 	e.writeChunk(e.tmp[:3*len(p)], "PLTE")
+
 	if last != -1 {
 		e.writeChunk(e.tmp[3*256:3*256+1+last], "tRNS")
 	}
 }
 
 // An encoder is an io.Writer that satisfies writes by writing PNG IDAT chunks,
-// including an 8-byte header and 4-byte CRC checksum per Write call. Such calls
-// should be relatively infrequent, since writeIDATs uses a [bufio.Writer].
+// including an 8-byte header and 4-byte CRC checksum per Write call.
+// Such calls should be relatively infrequent, since writeIDATs uses a [bufio.Writer].
 //
 // This method should only be called from writeIDATs (via writeImage).
 // No other code should treat an encoder as an io.Writer.
 func (e *encoder) Write(b []byte) (int, error) {
 	e.writeChunk(b, "IDAT")
+
 	if e.err != nil {
 		return 0, e.err
 	}
+
 	return len(b), nil
 }
 
@@ -232,8 +261,8 @@ func (e *encoder) Write(b []byte) (int, error) {
 func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 	// We try all five filter types, and pick the one that minimizes the sum of absolute differences.
 	// This is the same heuristic that libpng uses, although the filters are attempted in order of
-	// estimated most likely to be minimal (ftUp, ftPaeth, ftNone, ftSub, ftAverage), rather than
-	// in their enumeration order (ftNone, ftSub, ftUp, ftAverage, ftPaeth).
+	// estimated most likely to be minimal (ftUp, ftPaeth, ftNone, ftSub, ftAverage),
+	// rather than in their enumeration order (ftNone, ftSub, ftUp, ftAverage, ftPaeth).
 	cdat0 := cr[0][1:]
 	cdat1 := cr[1][1:]
 	cdat2 := cr[2][1:]
@@ -252,17 +281,21 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 
 	// The Paeth filter.
 	sum := 0
-	for i := 0; i < bpp; i++ {
+
+	for i := range bpp {
 		cdat4[i] = cdat0[i] - pdat[i]
 		sum += abs8(cdat4[i])
 	}
+
 	for i := bpp; i < n; i++ {
 		cdat4[i] = cdat0[i] - paeth(cdat0[i-bpp], pdat[i], pdat[i-bpp])
 		sum += abs8(cdat4[i])
+
 		if sum >= best {
 			break
 		}
 	}
+
 	if sum < best {
 		best = sum
 		filter = ftPaeth
@@ -270,12 +303,13 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 
 	// The none filter.
 	sum = 0
-	for i := 0; i < n; i++ {
+	for i := range n {
 		sum += abs8(cdat0[i])
 		if sum >= best {
 			break
 		}
 	}
+
 	if sum < best {
 		best = sum
 		filter = ftNone
@@ -283,17 +317,21 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 
 	// The sub filter.
 	sum = 0
-	for i := 0; i < bpp; i++ {
+
+	for i := range bpp {
 		cdat1[i] = cdat0[i]
 		sum += abs8(cdat1[i])
 	}
+
 	for i := bpp; i < n; i++ {
 		cdat1[i] = cdat0[i] - cdat0[i-bpp]
 		sum += abs8(cdat1[i])
+
 		if sum >= best {
 			break
 		}
 	}
+
 	if sum < best {
 		best = sum
 		filter = ftSub
@@ -301,17 +339,21 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 
 	// The average filter.
 	sum = 0
-	for i := 0; i < bpp; i++ {
+
+	for i := range bpp {
 		cdat3[i] = cdat0[i] - pdat[i]/2
 		sum += abs8(cdat3[i])
 	}
+
 	for i := bpp; i < n; i++ {
 		cdat3[i] = cdat0[i] - uint8((int(cdat0[i-bpp])+int(pdat[i]))/2)
 		sum += abs8(cdat3[i])
+
 		if sum >= best {
 			break
 		}
 	}
+
 	if sum < best {
 		filter = ftAverage
 	}
@@ -325,11 +367,13 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 		if err != nil {
 			return err
 		}
+
 		e.zw = zw
 		e.zwLevel = level
 	} else {
 		e.zw.Reset(w)
 	}
+
 	defer func() { _ = e.zw.Close() }()
 
 	bitsPerPixel := 0
@@ -337,22 +381,31 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 	switch cb {
 	case cbG8:
 		bitsPerPixel = 8
+
 	case cbTC8:
 		bitsPerPixel = 24
+
 	case cbP8:
 		bitsPerPixel = 8
+
 	case cbP4:
 		bitsPerPixel = 4
+
 	case cbP2:
 		bitsPerPixel = 2
+
 	case cbP1:
 		bitsPerPixel = 1
+
 	case cbTCA8:
 		bitsPerPixel = 32
+
 	case cbTC16:
 		bitsPerPixel = 48
+
 	case cbTCA16:
 		bitsPerPixel = 64
+
 	case cbG16:
 		bitsPerPixel = 16
 	}
@@ -366,18 +419,22 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 	// carved into (nFilter+1) equal slices, so one image costs one allocation here instead of six.
 	b := m.Bounds()
 	sz := 1 + (bitsPerPixel*b.Dx()+7)/8
+
 	if total := sz * (nFilter + 1); cap(e.buf) < total {
 		e.buf = make([]uint8, total)
 	} else {
 		e.buf = e.buf[:total]
 	}
+
 	for i := range e.cr {
 		e.cr[i] = e.buf[i*sz : (i+1)*sz : (i+1)*sz]
 		e.cr[i][0] = uint8(i)
 	}
+
 	cr := e.cr
 	e.pr = e.buf[nFilter*sz : (nFilter+1)*sz : (nFilter+1)*sz]
 	clear(e.pr)
+
 	pr := e.pr
 
 	gray, _ := m.(*image.Gray)
@@ -391,6 +448,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		// Convert from colors to bytes.
 		i := 1
+
 		switch cb {
 		case cbG8:
 			if gray != nil {
@@ -403,15 +461,18 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 					i++
 				}
 			}
+
 		case cbTC8:
 			// We have previously verified that the alpha value is fully opaque.
 			cr0 := cr[0]
 			stride, pix := 0, []byte(nil)
+
 			if rgba != nil {
 				stride, pix = rgba.Stride, rgba.Pix
 			} else if nrgba != nil {
 				stride, pix = nrgba.Stride, nrgba.Pix
 			}
+
 			if stride != 0 {
 				// Compact RGBA (4 bytes) to RGB (3 bytes); alpha is opaque.
 				j0 := (y - b.Min.Y) * stride
@@ -425,6 +486,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 					i += 3
 				}
 			}
+
 		case cbP8:
 			if paletted != nil {
 				offset := (y - b.Min.Y) * paletted.Stride
@@ -440,12 +502,17 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 		case cbP4, cbP2, cbP1:
 			pi := m.(image.PalettedImage)
 
-			var a uint8
-			var c int
+			var (
+				a uint8
+				c int
+			)
+
 			pixelsPerByte := 8 / bitsPerPixel
+
 			for x := b.Min.X; x < b.Max.X; x++ {
 				a = a<<uint(bitsPerPixel) | pi.ColorIndexAt(x, y)
 				c++
+
 				if c == pixelsPerByte {
 					cr[0][i] = a
 					i++
@@ -453,11 +520,13 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 					c = 0
 				}
 			}
+
 			if c != 0 {
 				for c != pixelsPerByte {
 					a = a << uint(bitsPerPixel)
 					c++
 				}
+
 				cr[0][i] = a
 			}
 
@@ -468,27 +537,30 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 			} else if rgba != nil {
 				dst := cr[0][1:]
 				src := rgba.Pix[rgba.PixOffset(b.Min.X, y):rgba.PixOffset(b.Max.X, y)]
+
 				for ; len(src) >= 4; dst, src = dst[4:], src[4:] {
 					d := (*[4]byte)(dst)
 					s := (*[4]byte)(src)
+
 					switch s[3] {
 					case 0x00:
 						d[0] = 0
 						d[1] = 0
 						d[2] = 0
 						d[3] = 0
+
 					case 0xff:
 						copy(d[:], s[:])
+
 					default:
-						// This code does the same as color.NRGBAModel.Convert(
-						// rgba.At(x, y)).(color.NRGBA) but with no extra memory
-						// allocations or interface/function call overhead.
+						// This code does the same as color.NRGBAModel.Convert(rgba.At(x, y)).(color.NRGBA)
+						// but with no extra memory allocations or interface/function call overhead.
 						//
-						// The multiplier m combines 0x101 (which converts
-						// 8-bit color to 16-bit color) and 0xffff (which, when
-						// combined with the division-by-a, converts from
-						// alpha-premultiplied to non-alpha-premultiplied).
+						// The multiplier m combines 0x101 (which converts 8-bit color to 16-bit color)
+						// and 0xffff (which, when combined with the division-by-a,
+						// converts from alpha-premultiplied to non-alpha-premultiplied).
 						const m = 0x101 * 0xffff
+
 						a := uint32(s[3]) * 0x101
 						d[0] = uint8((uint32(s[0]) * m / a) >> 8)
 						d[1] = uint8((uint32(s[1]) * m / a) >> 8)
@@ -507,6 +579,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 					i += 4
 				}
 			}
+
 		case cbG16:
 			if gray16 != nil {
 				// image.Gray16.Pix is big-endian Y, exactly the PNG byte order.
@@ -520,21 +593,27 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 					i += 2
 				}
 			}
+
 		case cbTC16:
 			// We have previously verified that the alpha value is fully opaque.
 			// For both *image.RGBA64 (alpha-premultiplied) and *image.NRGBA64
 			// (non-premultiplied) the R/G/B bytes are identical when opaque,
 			// so we can drop the 2 alpha bytes of every 8-byte pixel directly.
-			var pix []byte
-			var stride int
+			var (
+				pix    []byte
+				stride int
+			)
+
 			if rgba64 != nil {
 				pix, stride = rgba64.Pix, rgba64.Stride
 			} else if nrgba64 != nil {
 				pix, stride = nrgba64.Pix, nrgba64.Stride
 			}
+
 			if pix != nil {
 				cr0 := cr[0]
 				j := (y - b.Min.Y) * stride
+
 				for x := 0; x < b.Dx(); x++ {
 					cr0[i+0] = pix[j+0]
 					cr0[i+1] = pix[j+1]
@@ -557,6 +636,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 					i += 6
 				}
 			}
+
 		case cbTCA16:
 			if nrgba64 != nil {
 				// image.NRGBA64.Pix is already non-premultiplied big-endian RGBA,
@@ -585,6 +665,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 		// "filters are rarely useful on palette images" and will result
 		// in larger files (see http://www.libpng.org/pub/png/book/chapter09.html).
 		f := ftNone
+
 		if level != zlib.NoCompression && cb != cbP8 && cb != cbP4 && cb != cbP2 && cb != cbP1 {
 			// Since we skip paletted images we don't have to worry about
 			// bitsPerPixel not being a multiple of 8
@@ -600,6 +681,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 		// The current row for y is the previous row for y+1.
 		pr, cr[0] = cr[0], pr
 	}
+
 	return nil
 }
 
@@ -608,10 +690,12 @@ func (e *encoder) writeIDATs() {
 	if e.err != nil {
 		return
 	}
+
 	size := e.bufferSize
 	if size <= 0 {
 		size = 1 << 15
 	}
+
 	// A bw reused from a pool keeps its original buffer size across encodes,
 	// so recreate it when BufferSize changes; otherwise the cheap Reset suffices.
 	if e.bw == nil || e.bw.Size() != size {
@@ -619,10 +703,12 @@ func (e *encoder) writeIDATs() {
 	} else {
 		e.bw.Reset(e)
 	}
+
 	e.err = e.writeImage(e.bw, e.m, e.cb, levelToZlib(e.compression))
 	if e.err != nil {
 		return
 	}
+
 	e.err = e.bw.Flush()
 }
 
@@ -632,28 +718,35 @@ func levelToZlib(l CompressionLevel) int {
 	switch l {
 	case DefaultCompression:
 		return zlib.DefaultCompression
+
 	case NoCompression:
 		return zlib.NoCompression
+
 	case BestSpeed:
 		return zlib.BestSpeed
+
 	case BestCompression:
 		return zlib.BestCompression
+
 	case HuffmanOnly:
 		return zlib.HuffmanOnly
+
 	default:
 		if l >= 1 && l <= 9 {
 			return int(l)
 		}
+
 		return zlib.DefaultCompression
 	}
 }
 
 func (e *encoder) writeIEND() { e.writeChunk(nil, "IEND") }
 
-// Encode writes the Image m to w in PNG format. Any Image may be
-// encoded, but images that are not [image.NRGBA] might be encoded lossily.
+// Encode writes the Image m to w in PNG format.
+// Any Image may be encoded, but images that are not [image.NRGBA] might be encoded lossily.
 func Encode(w io.Writer, m image.Image) error {
 	var e Encoder
+
 	return e.Encode(w, m)
 }
 
@@ -670,22 +763,24 @@ func (enc *AdvancedEncoder) Encode(w io.Writer, m image.Image) error {
 // encode is the shared implementation behind Encoder.Encode and
 // AdvancedEncoder.Encode. bufferSize <= 0 selects the default IDAT buffer size.
 func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBufferPool, bufferSize int) error {
-	// Obviously, negative widths and heights are invalid. Furthermore, the PNG
-	// spec section 11.2.2 says that zero is invalid. Excessively large images are
-	// also rejected.
+	// Obviously, negative widths and heights are invalid. Furthermore,
+	// the PNG spec section 11.2.2 says that zero is invalid. Excessively large images are also rejected.
 	mw, mh := int64(m.Bounds().Dx()), int64(m.Bounds().Dy())
 	if mw <= 0 || mh <= 0 || mw >= 1<<32 || mh >= 1<<32 {
 		return FormatError("invalid image size: " + strconv.FormatInt(mw, 10) + "x" + strconv.FormatInt(mh, 10))
 	}
 
 	var e *encoder
+
 	if pool != nil {
 		buffer := pool.Get()
 		e = (*encoder)(buffer)
 	}
+
 	if e == nil {
 		e = &encoder{}
 	}
+
 	if pool != nil {
 		defer pool.Put((*EncoderBuffer)(e))
 	}
@@ -696,10 +791,12 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 	e.bufferSize = bufferSize
 
 	var pal color.Palette
+
 	// cbP8 encoding needs PalettedImage's ColorIndexAt method.
 	if _, ok := m.(image.PalettedImage); ok {
 		pal, _ = m.ColorModel().(color.Palette)
 	}
+
 	if pal != nil {
 		if len(pal) <= 2 {
 			e.cb = cbP1
@@ -714,14 +811,17 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 		switch m.ColorModel() {
 		case color.GrayModel:
 			e.cb = cbG8
+
 		case color.Gray16Model:
 			e.cb = cbG16
+
 		case color.RGBAModel, color.NRGBAModel, color.AlphaModel:
 			if opaque(m) {
 				e.cb = cbTC8
 			} else {
 				e.cb = cbTCA8
 			}
+
 		default:
 			if opaque(m) {
 				e.cb = cbTC16
@@ -733,10 +833,13 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 
 	_, e.err = io.WriteString(w, pngHeader)
 	e.writeIHDR()
+
 	if pal != nil {
 		e.writePLTEAndTRNS(pal)
 	}
+
 	e.writeIDATs()
 	e.writeIEND()
+
 	return e.err
 }

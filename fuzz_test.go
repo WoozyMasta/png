@@ -22,14 +22,17 @@ func FuzzDecode(f *testing.F) {
 	if err != nil {
 		f.Fatalf("failed to read testdata directory: %s", err)
 	}
+
 	for _, de := range testdata {
 		if de.IsDir() || !strings.HasSuffix(de.Name(), ".png") {
 			continue
 		}
+
 		b, err := os.ReadFile(filepath.Join("testdata/common", de.Name()))
 		if err != nil {
 			f.Fatalf("failed to read testdata: %s", err)
 		}
+
 		f.Add(b)
 	}
 
@@ -38,13 +41,16 @@ func FuzzDecode(f *testing.F) {
 		if err != nil {
 			return
 		}
+
 		if cfg.Width*cfg.Height > 1e6 {
 			return
 		}
+
 		img, typ, err := image.Decode(bytes.NewReader(b))
 		if err != nil || typ != "png" {
 			return
 		}
+
 		// Canonical pixels of the source, so the roundtrip is checked against
 		// the actual image data, not merely its bounds.
 		wantPix := toNRGBA64(img).Pix
@@ -60,21 +66,29 @@ func FuzzDecode(f *testing.F) {
 		}
 		for _, l := range levels {
 			var w bytes.Buffer
+
 			e := &Encoder{CompressionLevel: l}
+
 			err = e.Encode(&w, img)
 			if err != nil {
 				t.Errorf("level %d: failed to encode valid image: %s", l, err)
+
 				continue
 			}
+
 			img1, err := Decode(&w)
 			if err != nil {
 				t.Errorf("level %d: failed to decode roundtripped image: %s", l, err)
+
 				continue
 			}
+
 			if got, want := img1.Bounds(), img.Bounds(); got != want {
 				t.Errorf("level %d: roundtripped image bounds have changed, got: %s, want: %s", l, got, want)
+
 				continue
 			}
+
 			if !bytes.Equal(toNRGBA64(img1).Pix, wantPix) {
 				t.Errorf("level %d: roundtripped image pixels have changed", l)
 			}

@@ -21,28 +21,34 @@ func diff(m0, m1 image.Image) error {
 	if !b0.Size().Eq(b1.Size()) {
 		return fmt.Errorf("dimensions differ: %v vs %v", b0, b1)
 	}
+
 	dx := b1.Min.X - b0.Min.X
 	dy := b1.Min.Y - b0.Min.Y
+
 	for y := b0.Min.Y; y < b0.Max.Y; y++ {
 		for x := b0.Min.X; x < b0.Max.X; x++ {
 			c0 := m0.At(x, y)
 			c1 := m1.At(x+dx, y+dy)
 			r0, g0, b0, a0 := c0.RGBA()
 			r1, g1, b1, a1 := c1.RGBA()
+
 			if r0 != r1 || g0 != g1 || b0 != b1 || a0 != a1 {
 				return fmt.Errorf("colors differ at (%d, %d): %T%v vs %T%v", x, y, c0, c0, c1, c1)
 			}
 		}
 	}
+
 	return nil
 }
 
 func encodeDecode(m image.Image) (image.Image, error) {
 	var b bytes.Buffer
+
 	err := Encode(&b, m)
 	if err != nil {
 		return nil, err
 	}
+
 	return Decode(&b)
 }
 
@@ -50,6 +56,7 @@ func convertToNRGBA(m image.Image) *image.NRGBA {
 	b := m.Bounds()
 	ret := image.NewNRGBA(b)
 	draw.Draw(ret, b, m, b.Min, draw.Src)
+
 	return ret
 }
 
@@ -60,6 +67,7 @@ func toNRGBA64(m image.Image) *image.NRGBA64 {
 	b := m.Bounds()
 	ret := image.NewNRGBA64(b)
 	draw.Draw(ret, b, m, b.Min, draw.Src)
+
 	return ret
 }
 
@@ -69,29 +77,37 @@ func TestWriter(t *testing.T) {
 	if testing.Short() {
 		names = filenamesShort
 	}
+
 	for _, fn := range names {
 		qfn := "testdata/pngsuite/" + fn + ".png"
 		// Read the image.
 		m0, err := readPNG(qfn)
 		if err != nil {
 			t.Error(fn, err)
+
 			continue
 		}
+
 		// Read the image again, encode it, and decode it.
 		m1, err := readPNG(qfn)
 		if err != nil {
 			t.Error(fn, err)
+
 			continue
 		}
+
 		m2, err := encodeDecode(m1)
 		if err != nil {
 			t.Error(fn, err)
+
 			continue
 		}
+
 		// Compare the two.
 		err = diff(m0, m2)
 		if err != nil {
 			t.Error(fn, err)
+
 			continue
 		}
 	}
@@ -149,23 +165,30 @@ func TestWriterPaletted(t *testing.T) {
 					A: 255,
 				}
 			}
+
 			m0 := image.NewPaletted(image.Rect(0, 0, width, height), palette)
 
 			i := 0
-			for y := 0; y < height; y++ {
-				for x := 0; x < width; x++ {
+
+			for y := range height {
+				for x := range width {
 					m0.SetColorIndex(x, y, uint8(i%tc.plen))
+
 					i++
 				}
 			}
 
 			// Encode the image
 			var b bytes.Buffer
+
 			if err := Encode(&b, m0); err != nil {
 				t.Error(err)
+
 				return
 			}
+
 			const chunkFieldsLength = 12 // 4 bytes for length, name and crc
+
 			data := b.Bytes()
 			i = len(pngHeader)
 
@@ -179,17 +202,21 @@ func TestWriterPaletted(t *testing.T) {
 					if bitdepth != tc.bitdepth {
 						t.Errorf("got bitdepth %d, want %d", bitdepth, tc.bitdepth)
 					}
+
 				case "IDAT":
 					// Uncompress the image data
 					r, err := zlib.NewReader(bytes.NewReader(data[i+8 : i+8+int(length)]))
 					if err != nil {
 						t.Error(err)
+
 						return
 					}
+
 					n, err := io.Copy(io.Discard, r)
 					if err != nil {
 						t.Errorf("got error while reading image data: %v", err)
 					}
+
 					if n != int64(tc.datalen) {
 						t.Errorf("got uncompressed data length %d, want %d", n, tc.datalen)
 					}
@@ -198,7 +225,6 @@ func TestWriterPaletted(t *testing.T) {
 				i += chunkFieldsLength + int(length)
 			}
 		})
-
 	}
 }
 
@@ -206,9 +232,11 @@ func TestWriterLevels(t *testing.T) {
 	m := image.NewNRGBA(image.Rect(0, 0, 100, 100))
 
 	var b1, b2 bytes.Buffer
+
 	if err := (&Encoder{}).Encode(&b1, m); err != nil {
 		t.Fatal(err)
 	}
+
 	noenc := &Encoder{CompressionLevel: NoCompression}
 	if err := noenc.Encode(&b2, m); err != nil {
 		t.Fatal(err)
@@ -217,9 +245,11 @@ func TestWriterLevels(t *testing.T) {
 	if b2.Len() <= b1.Len() {
 		t.Error("DefaultCompression encoding was larger than NoCompression encoding")
 	}
+
 	if _, err := Decode(&b1); err != nil {
 		t.Error("cannot decode DefaultCompression")
 	}
+
 	if _, err := Decode(&b2); err != nil {
 		t.Error("cannot decode NoCompression")
 	}
@@ -227,36 +257,45 @@ func TestWriterLevels(t *testing.T) {
 
 func TestSubImage(t *testing.T) {
 	m0 := image.NewRGBA(image.Rect(0, 0, 256, 256))
-	for y := 0; y < 256; y++ {
-		for x := 0; x < 256; x++ {
+
+	for y := range 256 {
+		for x := range 256 {
 			m0.Set(x, y, color.RGBA{uint8(x), uint8(y), 0, 255})
 		}
 	}
+
 	m0 = m0.SubImage(image.Rect(50, 30, 250, 130)).(*image.RGBA)
+
 	m1, err := encodeDecode(m0)
 	if err != nil {
 		t.Error(err)
+
 		return
 	}
+
 	err = diff(m0, m1)
 	if err != nil {
 		t.Error(err)
+
 		return
 	}
 }
 
 func TestWriteRGBA(t *testing.T) {
 	const width, height = 640, 480
+
 	transparentImg := image.NewRGBA(image.Rect(0, 0, width, height))
 	opaqueImg := image.NewRGBA(image.Rect(0, 0, width, height))
 	mixedImg := image.NewRGBA(image.Rect(0, 0, width, height))
 	translucentImg := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+
+	for y := range height {
+		for x := range width {
 			opaqueColor := color.RGBA{uint8(x), uint8(y), uint8(y + x), 255}
 			translucentColor := color.RGBA{uint8(x) % 128, uint8(y) % 128, uint8(y+x) % 128, 128}
 			opaqueImg.Set(x, y, opaqueColor)
 			translucentImg.Set(x, y, translucentColor)
+
 			if y%2 == 0 {
 				mixedImg.Set(x, y, opaqueColor)
 			}
@@ -276,10 +315,12 @@ func TestWriteRGBA(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			m0 := tc.img
+
 			m1, err := encodeDecode(m0)
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			err = diff(convertToNRGBA(m0), m1)
 			if err != nil {
 				t.Error(err)
@@ -298,8 +339,9 @@ func TestRoundTrip16Bit(t *testing.T) {
 	gray16 := image.NewGray16(image.Rect(0, 0, w, h))
 	rgba64 := image.NewRGBA64(image.Rect(0, 0, w, h))
 	nrgba64 := image.NewNRGBA64(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
+
+	for y := range h {
+		for x := range w {
 			gray16.SetGray16(x, y, color.Gray16{Y: uint16((x*4099 + y*65521) & 0xffff)})
 			rgba64.SetRGBA64(x, y, color.RGBA64{
 				R: uint16(x * 3851), G: uint16(y * 4099), B: uint16((x + y) * 257), A: 0xffff,
@@ -324,6 +366,7 @@ func TestRoundTrip16Bit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+
 			if err := diff(tc.img, m1); err != nil {
 				t.Error(err)
 			}
@@ -333,9 +376,11 @@ func TestRoundTrip16Bit(t *testing.T) {
 
 func BenchmarkEncodeGray(b *testing.B) {
 	img := image.NewGray(image.Rect(0, 0, 640, 480))
+
 	b.SetBytes(640 * 480 * 1)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -356,14 +401,18 @@ func (p *pool) Put(b *EncoderBuffer) {
 // maxIDATLen returns the largest IDAT chunk length in a PNG byte stream.
 func maxIDATLen(data []byte) uint32 {
 	const chunkFieldsLength = 12 // length + name + crc
+
 	var max uint32
+
 	for i := len(pngHeader); i < len(data)-chunkFieldsLength; {
 		length := binary.BigEndian.Uint32(data[i : i+4])
 		if string(data[i+4:i+8]) == "IDAT" && length > max {
 			max = length
 		}
+
 		i += chunkFieldsLength + int(length)
 	}
+
 	return max
 }
 
@@ -387,30 +436,41 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 	// An image whose compressed IDAT stream is comfortably larger
 	// than the small buffer size, so several flushes occur.
 	m := image.NewNRGBA(image.Rect(0, 0, 100, 100))
-	for y := 0; y < 100; y++ {
-		for x := 0; x < 100; x++ {
+
+	for y := range 100 {
+		for x := range 100 {
 			m.Set(x, y, color.NRGBA{uint8(x * 3), uint8(y * 5), uint8(x ^ y), 0xff})
 		}
 	}
 
-	const smallSize = 16
-	const largeSize = 1 << 15
+	const (
+		smallSize = 16
+		largeSize = 1 << 15
+	)
 
 	var p pool
 
 	// First encode pins the small buffer size into the pooled EncoderBuffer.
-	if err := (&AdvancedEncoder{Encoder: Encoder{BufferPool: &p}, BufferSize: smallSize}).Encode(io.Discard, m); err != nil {
+	if err := (&AdvancedEncoder{Encoder: Encoder{BufferPool: &p}, BufferSize: smallSize}).Encode(
+		io.Discard,
+		m,
+	); err != nil {
 		t.Fatalf("first encode: %v", err)
 	}
 
 	// Second encode reuses the same buffer but asks for the large size.
 	var pooled bytes.Buffer
-	if err := (&AdvancedEncoder{Encoder: Encoder{BufferPool: &p}, BufferSize: largeSize}).Encode(&pooled, m); err != nil {
+
+	if err := (&AdvancedEncoder{Encoder: Encoder{BufferPool: &p}, BufferSize: largeSize}).Encode(
+		&pooled,
+		m,
+	); err != nil {
 		t.Fatalf("pooled encode: %v", err)
 	}
 
 	// Reference: same image and BufferSize, but no reuse.
 	var ref bytes.Buffer
+
 	if err := (&AdvancedEncoder{BufferSize: largeSize}).Encode(&ref, m); err != nil {
 		t.Fatalf("reference encode: %v", err)
 	}
@@ -419,6 +479,7 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 		t.Errorf("pooled encode differs from reference: max IDAT len pooled=%d ref=%d",
 			maxIDATLen(pooled.Bytes()), maxIDATLen(ref.Bytes()))
 	}
+
 	if got := maxIDATLen(pooled.Bytes()); got <= smallSize {
 		t.Errorf("largest IDAT chunk = %d, want > %d (BufferSize was not applied)", got, smallSize)
 	}
@@ -429,9 +490,11 @@ func BenchmarkEncodeGrayWithBufferPool(b *testing.B) {
 	e := Encoder{
 		BufferPool: &pool{},
 	}
+
 	b.SetBytes(640 * 480 * 1)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		e.Encode(io.Discard, img)
 	}
@@ -446,12 +509,15 @@ func BenchmarkEncodeNRGBOpaque(b *testing.B) {
 			img.Set(x, y, color.NRGBA{0, 0, 0, 255})
 		}
 	}
+
 	if !img.Opaque() {
 		b.Fatal("expected image to be opaque")
 	}
+
 	b.SetBytes(640 * 480 * 4)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -462,9 +528,11 @@ func BenchmarkEncodeNRGBA(b *testing.B) {
 	if img.Opaque() {
 		b.Fatal("expected image not to be opaque")
 	}
+
 	b.SetBytes(640 * 480 * 4)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -475,9 +543,11 @@ func BenchmarkEncodePaletted(b *testing.B) {
 		color.RGBA{0, 0, 0, 255},
 		color.RGBA{255, 255, 255, 255},
 	})
+
 	b.SetBytes(640 * 480 * 1)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -492,12 +562,15 @@ func BenchmarkEncodeRGBOpaque(b *testing.B) {
 			img.Set(x, y, color.RGBA{0, 0, 0, 255})
 		}
 	}
+
 	if !img.Opaque() {
 		b.Fatal("expected image to be opaque")
 	}
+
 	b.SetBytes(640 * 480 * 4)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -505,26 +578,33 @@ func BenchmarkEncodeRGBOpaque(b *testing.B) {
 
 func BenchmarkEncodeRGBA(b *testing.B) {
 	const width, height = 640, 480
+
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+
+	for y := range height {
+		for x := range width {
 			percent := (x + y) % 100
 			switch {
 			case percent < 10: // 10% of pixels are translucent (have alpha >0 and <255)
 				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), uint8(x * y), uint8(percent)})
+
 			case percent < 40: // 30% of pixels are transparent (have alpha == 0)
 				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), uint8(x * y), 0})
+
 			default: // 60% of pixels are opaque (have alpha == 255)
 				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), uint8(x * y), 255})
 			}
 		}
 	}
+
 	if img.Opaque() {
 		b.Fatal("expected image not to be opaque")
 	}
+
 	b.SetBytes(width * height * 4)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -532,15 +612,19 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 
 func BenchmarkEncodeGray16(b *testing.B) {
 	const width, height = 640, 480
+
 	img := image.NewGray16(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+
+	for y := range height {
+		for x := range width {
 			img.SetGray16(x, y, color.Gray16{Y: uint16((x*131 + y*17) & 0xffff)})
 		}
 	}
+
 	b.SetBytes(width * height * 2)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -548,9 +632,11 @@ func BenchmarkEncodeGray16(b *testing.B) {
 
 func BenchmarkEncodeRGBA64(b *testing.B) {
 	const width, height = 640, 480
+
 	img := image.NewRGBA64(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+
+	for y := range height {
+		for x := range width {
 			img.SetRGBA64(x, y, color.RGBA64{
 				R: uint16(x * 97),
 				G: uint16(y * 131),
@@ -559,12 +645,15 @@ func BenchmarkEncodeRGBA64(b *testing.B) {
 			})
 		}
 	}
+
 	if !img.Opaque() {
 		b.Fatal("expected image to be opaque")
 	}
+
 	b.SetBytes(width * height * 8)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
@@ -572,9 +661,11 @@ func BenchmarkEncodeRGBA64(b *testing.B) {
 
 func BenchmarkEncodeNRGBA64(b *testing.B) {
 	const width, height = 640, 480
+
 	img := image.NewNRGBA64(image.Rect(0, 0, width, height))
-	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
+
+	for y := range height {
+		for x := range width {
 			img.SetNRGBA64(x, y, color.NRGBA64{
 				R: uint16(x * 97),
 				G: uint16(y * 131),
@@ -583,12 +674,15 @@ func BenchmarkEncodeNRGBA64(b *testing.B) {
 			})
 		}
 	}
+
 	if img.Opaque() {
 		b.Fatal("expected image not to be opaque")
 	}
+
 	b.SetBytes(width * height * 8)
 	b.ReportAllocs()
 	b.ResetTimer()
+
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
