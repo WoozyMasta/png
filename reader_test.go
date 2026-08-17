@@ -773,6 +773,9 @@ func TestGray8Transparent(t *testing.T) {
 }
 
 func TestDimensionOverflow(t *testing.T) {
+	// Bound the estimated image and row buffers on 32-bit test processes.
+	const max32BitDecodeMemory = 256 << 20
+
 	maxInt32AsInt := int((1 << 31) - 1)
 	have32BitInts := 0 > (1 + maxInt32AsInt)
 
@@ -872,7 +875,8 @@ func TestDimensionOverflow(t *testing.T) {
 			continue
 		}
 
-		if nPixels := int64(cfg.Width) * int64(cfg.Height); nPixels > 0x7f000000 {
+		if nPixels := int64(cfg.Width) * int64(cfg.Height); nPixels > 0x7f000000 ||
+			(have32BitInts && nPixels*8+int64(cfg.Width)*16 > max32BitDecodeMemory) {
 			/*
 			In theory, calling Decode would succeed, given several gigabytes of memory.
 			In practice, trying to make a []uint8 big enough
