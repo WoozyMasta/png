@@ -7,6 +7,7 @@ package png
 // intSize is either 32 or 64.
 const intSize = 32 << (^uint(0) >> 63)
 
+// abs returns the magnitude of an integer difference used by Paeth filtering.
 func abs(x int) int {
 	// m := -1 if x < 0. m := 0 otherwise.
 	m := x >> (intSize - 1)

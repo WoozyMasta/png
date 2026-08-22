@@ -53,6 +53,7 @@ type EncoderBufferPool interface {
 // EncoderBuffer holds the buffers used for encoding PNG images.
 type EncoderBuffer encoder
 
+// encoder holds the state and reusable buffers for one PNG encoding operation.
 type encoder struct {
 	w           io.Writer
 	m           image.Image
@@ -88,11 +89,12 @@ const (
 	HuffmanOnly CompressionLevel = -4
 )
 
+// opaquer is implemented by images that can report whether all pixels are opaque.
 type opaquer interface {
 	Opaque() bool
 }
 
-// Returns whether or not the image is fully opaque.
+// opaque reports whether every pixel in m has full opacity.
 func opaque(m image.Image) bool {
 	if o, ok := m.(opaquer); ok {
 		return o.Opaque()
@@ -111,7 +113,7 @@ func opaque(m image.Image) bool {
 	return true
 }
 
-// The absolute value of a byte interpreted as a signed int8.
+// abs8 returns the magnitude of d interpreted as a signed 8-bit difference.
 func abs8(d uint8) int {
 	if d < 128 {
 		return int(d)
@@ -120,6 +122,7 @@ func abs8(d uint8) int {
 	return 256 - int(d)
 }
 
+// writeChunk writes a PNG chunk, including its length, name, data, and CRC.
 func (e *encoder) writeChunk(b []byte, name string) {
 	if e.err != nil {
 		return
@@ -157,6 +160,7 @@ func (e *encoder) writeChunk(b []byte, name string) {
 	_, e.err = e.w.Write(e.footer[:4])
 }
 
+// writeIHDR writes the image header chunk from the encoder's image metadata.
 func (e *encoder) writeIHDR() {
 	b := e.m.Bounds()
 	binary.BigEndian.PutUint32(e.tmp[0:4], uint32(b.Dx()))
@@ -211,6 +215,7 @@ func (e *encoder) writeIHDR() {
 	e.writeChunk(e.tmp[:13], "IHDR")
 }
 
+// writePLTEAndTRNS writes the palette and any required transparency chunk.
 func (e *encoder) writePLTEAndTRNS(p color.Palette) {
 	if len(p) < 1 || len(p) > 256 {
 		e.err = FormatError("bad palette length: " + strconv.Itoa(len(p)))
@@ -240,12 +245,8 @@ func (e *encoder) writePLTEAndTRNS(p color.Palette) {
 	}
 }
 
-// An encoder is an io.Writer that satisfies writes by writing PNG IDAT chunks,
-// including an 8-byte header and 4-byte CRC checksum per Write call.
-// Such calls should be relatively infrequent, since writeIDATs uses a [bufio.Writer].
-//
-// This method should only be called from writeIDATs (via writeImage).
-// No other code should treat an encoder as an io.Writer.
+// Write emits b as an IDAT chunk and returns any encoding error.
+// It is called by writeIDATs through a [bufio.Writer], not directly by callers.
 func (e *encoder) Write(b []byte) (int, error) {
 	e.writeChunk(b, "IDAT")
 
@@ -256,8 +257,8 @@ func (e *encoder) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// Chooses the filter to use for encoding the current row, and applies it.
-// The return value is the index of the filter and also of the row in cr that has had it applied.
+// filter selects and applies the PNG filter with the lowest byte-difference score.
+// It returns the filter index and the corresponding filtered row in cr.
 func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 	// We try all five filter types, and pick the one that minimizes the sum of absolute differences.
 	// This is the same heuristic that libpng uses, although the filters are attempted in order of
@@ -361,6 +362,7 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 	return filter
 }
 
+// writeImage converts, filters, and compresses image rows into w.
 func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) error {
 	if e.zw == nil || e.zwLevel != level {
 		zw, err := zlib.NewWriterLevel(w, level)
@@ -685,7 +687,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 	return nil
 }
 
-// Write the actual image data to one or more IDAT chunks.
+// writeIDATs writes the compressed image data to one or more IDAT chunks.
 func (e *encoder) writeIDATs() {
 	if e.err != nil {
 		return
@@ -712,8 +714,8 @@ func (e *encoder) writeIDATs() {
 	e.err = e.bw.Flush()
 }
 
-// This function is required because we want the zero value of
-// Encoder.CompressionLevel to map to zlib.DefaultCompression.
+// levelToZlib maps a CompressionLevel to its zlib equivalent.
+// Zero and invalid values use zlib's default compression level.
 func levelToZlib(l CompressionLevel) int {
 	switch l {
 	case DefaultCompression:
@@ -740,6 +742,7 @@ func levelToZlib(l CompressionLevel) int {
 	}
 }
 
+// writeIEND writes the final IEND chunk.
 func (e *encoder) writeIEND() { e.writeChunk(nil, "IEND") }
 
 // Encode writes the Image m to w in PNG format.

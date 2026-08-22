@@ -10,6 +10,7 @@ import (
 // multiples so the vector body and the scalar tail are both exercised.
 var testLengths = []int{0, 1, 7, 15, 16, 17, 31, 32, 33, 48, 63, 64, 255, 256, 257, 1000}
 
+// randBytes returns n pseudo-random bytes from r.
 func randBytes(n int, r *rand.Rand) []byte {
 	b := make([]byte, n)
 	for i := range b {
@@ -29,6 +30,7 @@ func refAbs8(d byte) int {
 	return 256 - int(d)
 }
 
+// TestAddInto compares the byte-add kernel with a scalar reference.
 func TestAddInto(t *testing.T) {
 	r := rand.New(rand.NewSource(1))
 	for _, n := range testLengths {
@@ -50,6 +52,7 @@ func TestAddInto(t *testing.T) {
 	}
 }
 
+// TestSubAndSumAbs compares byte differences and their signed-byte magnitude sum.
 func TestSubAndSumAbs(t *testing.T) {
 	r := rand.New(rand.NewSource(2))
 	for _, n := range testLengths {
@@ -77,6 +80,7 @@ func TestSubAndSumAbs(t *testing.T) {
 // 4-pixel group boundaries, and odd remainders that exercise the scalar tail.
 var pixelCounts = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 63, 64, 65, 640}
 
+// TestExpandRGBToRGBA verifies RGB expansion and opaque alpha bytes.
 func TestExpandRGBToRGBA(t *testing.T) {
 	r := rand.New(rand.NewSource(4))
 	for _, px := range pixelCounts {
@@ -98,6 +102,7 @@ func TestExpandRGBToRGBA(t *testing.T) {
 	}
 }
 
+// TestCompactRGBAToRGB verifies RGBA compaction without writing past the output.
 func TestCompactRGBAToRGB(t *testing.T) {
 	r := rand.New(rand.NewSource(5))
 	for _, px := range pixelCounts {

@@ -13,6 +13,7 @@ import (
 	"testing"
 )
 
+// FuzzDecode checks PNG decoding and round-trip behavior for arbitrary input.
 func FuzzDecode(f *testing.F) {
 	if testing.Short() {
 		f.Skip("Skipping in short mode")

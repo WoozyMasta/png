@@ -20,6 +20,7 @@ import (
 	"testing"
 )
 
+// filenames lists the PNG Suite fixtures compared with their SNG references.
 var filenames = []string{
 	"basn0g01",
 	"basn0g01-30",
@@ -58,6 +59,7 @@ var filenames = []string{
 	"ftp1n3p08",
 }
 
+// filenamesPaletted lists palette fixtures used to check DecodeConfig.
 var filenamesPaletted = []string{
 	"basn3p01",
 	"basn3p02",
@@ -66,12 +68,14 @@ var filenamesPaletted = []string{
 	"basn3p08-trns",
 }
 
+// filenamesShort lists a small subset of fixtures for short test runs.
 var filenamesShort = []string{
 	"basn0g01",
 	"basn0g04-31",
 	"basn6a16",
 }
 
+// readPNG opens filename and decodes its contents as a PNG image.
 func readPNG(filename string) (image.Image, error) {
 	f, err := os.Open(filename)
 	if err != nil {
@@ -391,6 +395,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 	io.WriteString(w, "}\n")
 }
 
+// TestReader compares decoded PNG Suite fixtures with their SNG references.
 func TestReader(t *testing.T) {
 	names := filenames
 	if testing.Short() {
@@ -484,6 +489,7 @@ func TestReader(t *testing.T) {
 	}
 }
 
+// readerErrors lists malformed PNG fixtures and their expected error messages.
 var readerErrors = []struct {
 	file string
 	err  string
@@ -494,6 +500,7 @@ var readerErrors = []struct {
 	{"invalid-trunc.png", "unexpected EOF"},
 }
 
+// TestReaderError checks error results for malformed PNG fixtures.
 func TestReaderError(t *testing.T) {
 	for _, tt := range readerErrors {
 		img, err := readPNG("testdata/" + tt.file)
@@ -513,6 +520,7 @@ func TestReaderError(t *testing.T) {
 	}
 }
 
+// TestPalettedDecodeConfig checks dimensions and palettes for indexed PNG files.
 func TestPalettedDecodeConfig(t *testing.T) {
 	for _, fn := range filenamesPaletted {
 		f, err := os.Open("testdata/pngsuite/" + fn + ".png")
@@ -545,6 +553,7 @@ func TestPalettedDecodeConfig(t *testing.T) {
 	}
 }
 
+// TestInterlaced compares interlaced and non-interlaced decodes of the same image.
 func TestInterlaced(t *testing.T) {
 	a, err := readPNG("testdata/gray-gradient.png")
 	if err != nil {
@@ -561,6 +570,7 @@ func TestInterlaced(t *testing.T) {
 	}
 }
 
+// TestIncompleteIDATOnRowBoundary rejects image data that ends after a partial image.
 func TestIncompleteIDATOnRowBoundary(t *testing.T) {
 	// The following is an invalid 1x2 grayscale PNG image. The header is OK,
 	// but the zlib-compressed IDAT payload contains two bytes "\x02\x00",
@@ -577,6 +587,7 @@ func TestIncompleteIDATOnRowBoundary(t *testing.T) {
 	}
 }
 
+// TestTrailingIDATChunks checks that trailing IDAT data is ignored after decoding.
 func TestTrailingIDATChunks(t *testing.T) {
 	// The following is a valid 1x1 PNG image containing color.Gray{255} and
 	// a trailing zero-length IDAT chunk (see PNG specification section 12.9):
@@ -606,6 +617,7 @@ func TestTrailingIDATChunks(t *testing.T) {
 	}
 }
 
+// TestMultipletRNSChunks accepts at most one transparency chunk for a palette.
 func TestMultipletRNSChunks(t *testing.T) {
 	/*
 		The following is a valid 1x1 paletted PNG image with a 1-element palette
@@ -678,6 +690,7 @@ func TestMultipletRNSChunks(t *testing.T) {
 	}
 }
 
+// TestUnknownChunkLengthUnderflow rejects unknown chunks with oversized lengths.
 func TestUnknownChunkLengthUnderflow(t *testing.T) {
 	data := []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0xff,
 		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x06, 0xf4, 0x7c, 0x55, 0x04, 0x1a,
@@ -691,6 +704,7 @@ func TestUnknownChunkLengthUnderflow(t *testing.T) {
 	}
 }
 
+// TestPaletted8OutOfRangePixel checks the fallback color for an absent palette entry.
 func TestPaletted8OutOfRangePixel(t *testing.T) {
 	// IDAT contains a reference to a palette index that does not exist in the file.
 	img, err := readPNG("testdata/invalid-palette.png")
@@ -707,6 +721,7 @@ func TestPaletted8OutOfRangePixel(t *testing.T) {
 	}
 }
 
+// TestGray8Transparent checks transparent grayscale pixels in decoded output.
 func TestGray8Transparent(t *testing.T) {
 	// These bytes come from https://golang.org/issues/19553
 	m, err := Decode(bytes.NewReader([]byte{
@@ -772,6 +787,7 @@ func TestGray8Transparent(t *testing.T) {
 	}
 }
 
+// TestDimensionOverflow checks oversized dimensions without integer overflow.
 func TestDimensionOverflow(t *testing.T) {
 	// Bound the estimated image and row buffers on 32-bit test processes.
 	const max32BitDecodeMemory = 256 << 20
@@ -907,6 +923,7 @@ func TestDimensionOverflow(t *testing.T) {
 	}
 }
 
+// TestDecodePalettedWithTransparency checks that tRNS alpha is applied to palette entries.
 func TestDecodePalettedWithTransparency(t *testing.T) {
 /*
 These bytes come from https://go.dev/issue/54325
@@ -966,6 +983,7 @@ Both Decode and DecodeConfig should pick up that the first palette entry's alpha
 // rather than relying on the pool to return clean memory.
 type dirtyPool struct{}
 
+// Get returns a freshly allocated buffer filled with non-zero bytes.
 func (dirtyPool) Get(size int) []byte {
 	b := make([]byte, size)
 	for i := range b {
@@ -975,6 +993,7 @@ func (dirtyPool) Get(size int) []byte {
 	return b
 }
 
+// Put discards the buffer so the test can control its contents on every request.
 func (dirtyPool) Put([]byte) {}
 
 // pngChunk assembles a single PNG chunk (length, type, data, CRC).
@@ -1136,6 +1155,7 @@ func TestDecoderBufferPoolRoundtrip(t *testing.T) {
 	}
 }
 
+// benchmarkDecode measures decoding throughput for a PNG fixture.
 func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
 	data, err := os.ReadFile(filename)
 	if err != nil {
@@ -1156,26 +1176,32 @@ func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
 	}
 }
 
+// BenchmarkDecodeGray measures decoding throughput for an 8-bit grayscale image.
 func BenchmarkDecodeGray(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchGray.png", 1)
 }
 
+// BenchmarkDecodeNRGBAGradient measures decoding throughput for an NRGBA gradient.
 func BenchmarkDecodeNRGBAGradient(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchNRGBA-gradient.png", 4)
 }
 
+// BenchmarkDecodeNRGBAOpaque measures decoding throughput for an opaque NRGBA image.
 func BenchmarkDecodeNRGBAOpaque(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchNRGBA-opaque.png", 4)
 }
 
+// BenchmarkDecodePaletted measures decoding throughput for an indexed-color image.
 func BenchmarkDecodePaletted(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchPaletted.png", 1)
 }
 
+// BenchmarkDecodeRGB measures decoding throughput for a true-color image.
 func BenchmarkDecodeRGB(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchRGB.png", 4)
 }
 
+// BenchmarkDecodeInterlacing measures decoding throughput for an Adam7 image.
 func BenchmarkDecodeInterlacing(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchRGB-interlace.png", 4)
 }
@@ -1204,6 +1230,7 @@ func benchmarkDecodeImage(b *testing.B, m image.Image, bytesPerPixel int) {
 	}
 }
 
+// BenchmarkDecodeGray16 measures decoding throughput for a generated Gray16 image.
 func BenchmarkDecodeGray16(b *testing.B) {
 	const w, h = 640, 480
 
@@ -1218,6 +1245,7 @@ func BenchmarkDecodeGray16(b *testing.B) {
 	benchmarkDecodeImage(b, m, 2)
 }
 
+// BenchmarkDecodeRGBA64 measures decoding throughput for a generated RGBA64 image.
 func BenchmarkDecodeRGBA64(b *testing.B) {
 	const w, h = 640, 480
 
@@ -1237,6 +1265,7 @@ func BenchmarkDecodeRGBA64(b *testing.B) {
 	benchmarkDecodeImage(b, m, 8)
 }
 
+// BenchmarkDecodeNRGBA64 measures decoding throughput for a generated NRGBA64 image.
 func BenchmarkDecodeNRGBA64(b *testing.B) {
 	const w, h = 640, 480
 

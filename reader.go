@@ -50,10 +50,12 @@ const (
 	cbTCA16
 )
 
+// cbPaletted reports whether cb encodes indexed-color data.
 func cbPaletted(cb int) bool {
 	return cbP1 <= cb && cb <= cbP8
 }
 
+// cbTrueColor reports whether cb encodes true-color data without alpha.
 func cbTrueColor(cb int) bool {
 	return cb == cbTC8 || cb == cbTC16
 }
@@ -106,6 +108,7 @@ const (
 	dsSeenIEND
 )
 
+// pngHeader is the eight-byte signature that starts every PNG stream.
 const pngHeader = "\x89PNG\r\n\x1a\n"
 
 // DecoderBufferPool is an interface for getting
@@ -121,6 +124,7 @@ type Decoder struct {
 	BufferPool DecoderBufferPool
 }
 
+// decoder holds the state for parsing and decoding one PNG stream.
 type decoder struct {
 	r             io.Reader
 	img           image.Image
@@ -144,15 +148,19 @@ type decoder struct {
 // A FormatError reports that the input is not a valid PNG.
 type FormatError string
 
+// Error returns the prefixed message for an invalid PNG format.
 func (e FormatError) Error() string { return "png: invalid format: " + string(e) }
 
+// chunkOrderError reports a PNG chunk that appears outside its permitted order.
 var chunkOrderError = FormatError("chunk out of order")
 
 // An UnsupportedError reports that the input uses a valid but unimplemented PNG feature.
 type UnsupportedError string
 
+// Error returns the prefixed message for an unsupported PNG feature.
 func (e UnsupportedError) Error() string { return "png: unsupported feature: " + string(e) }
 
+// parseIHDR validates the image header and initializes its dimensions and color type.
 func (d *decoder) parseIHDR(length uint32) error {
 	if length != 13 {
 		return FormatError("bad IHDR length")
@@ -271,6 +279,7 @@ func (d *decoder) parseIHDR(length uint32) error {
 	return d.verifyChecksum()
 }
 
+// parsePLTE reads and validates the palette chunk.
 func (d *decoder) parsePLTE(length uint32) error {
 	np := int(length / 3) // The number of palette entries.
 	if length%3 != 0 || np <= 0 || np > 256 || np > 1<<uint(d.depth) {
@@ -314,6 +323,7 @@ func (d *decoder) parsePLTE(length uint32) error {
 	return d.verifyChecksum()
 }
 
+// parsetRNS reads transparency data for the current color type.
 func (d *decoder) parsetRNS(length uint32) error {
 	switch d.cb {
 	case cbG1, cbG2, cbG4, cbG8, cbG16:
@@ -1124,6 +1134,7 @@ func (d *decoder) mergePassInto(dst image.Image, src image.Image, pass int) {
 	}
 }
 
+// parseIDAT decodes the image data and verifies the IDAT chunk checksum.
 func (d *decoder) parseIDAT(length uint32) (err error) {
 	d.idatLength = length
 
@@ -1135,6 +1146,7 @@ func (d *decoder) parseIDAT(length uint32) (err error) {
 	return d.verifyChecksum()
 }
 
+// parseIEND validates the IEND chunk length and checksum.
 func (d *decoder) parseIEND(length uint32) error {
 	if length != 0 {
 		return FormatError("bad IEND length")
@@ -1143,6 +1155,7 @@ func (d *decoder) parseIEND(length uint32) error {
 	return d.verifyChecksum()
 }
 
+// parseChunk reads and dispatches a chunk according to the current decoder stage.
 func (d *decoder) parseChunk(configOnly bool) error {
 	// Read the length and chunk type.
 	if _, err := io.ReadFull(d.r, d.tmp[:8]); err != nil {
@@ -1241,6 +1254,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	return d.verifyChecksum()
 }
 
+// verifyChecksum compares the stored checksum with the accumulated chunk CRC.
 func (d *decoder) verifyChecksum() error {
 	if _, err := io.ReadFull(d.r, d.tmp[:4]); err != nil {
 		return err
@@ -1253,6 +1267,7 @@ func (d *decoder) verifyChecksum() error {
 	return nil
 }
 
+// checkHeader reads and validates the PNG signature.
 func (d *decoder) checkHeader() error {
 	_, err := io.ReadFull(d.r, d.tmp[:len(pngHeader)])
 	if err != nil {
@@ -1376,6 +1391,7 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 	}, nil
 }
 
+// init registers the PNG format with the image package.
 func init() {
 	image.RegisterFormat("png", pngHeader, Decode, DecodeConfig)
 }

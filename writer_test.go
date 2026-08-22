@@ -16,6 +16,7 @@ import (
 	"testing"
 )
 
+// diff reports whether two images differ in dimensions or pixel colors.
 func diff(m0, m1 image.Image) error {
 	b0, b1 := m0.Bounds(), m1.Bounds()
 	if !b0.Size().Eq(b1.Size()) {
@@ -41,6 +42,7 @@ func diff(m0, m1 image.Image) error {
 	return nil
 }
 
+// encodeDecode returns m after encoding it to PNG and decoding it again.
 func encodeDecode(m image.Image) (image.Image, error) {
 	var b bytes.Buffer
 
@@ -52,6 +54,7 @@ func encodeDecode(m image.Image) (image.Image, error) {
 	return Decode(&b)
 }
 
+// convertToNRGBA renders m into a canonical NRGBA image.
 func convertToNRGBA(m image.Image) *image.NRGBA {
 	b := m.Bounds()
 	ret := image.NewNRGBA(b)
@@ -71,6 +74,7 @@ func toNRGBA64(m image.Image) *image.NRGBA64 {
 	return ret
 }
 
+// TestWriter checks PNG Suite images after an encode-and-decode round trip.
 func TestWriter(t *testing.T) {
 	// The filenames variable is declared in reader_test.go.
 	names := filenames
@@ -113,6 +117,7 @@ func TestWriter(t *testing.T) {
 	}
 }
 
+// TestWriterPaletted checks encoded bit depths and unpacked row lengths for palettes.
 func TestWriterPaletted(t *testing.T) {
 	const width, height = 32, 16
 
@@ -228,6 +233,7 @@ func TestWriterPaletted(t *testing.T) {
 	}
 }
 
+// TestWriterLevels checks compression levels and decodability of their output.
 func TestWriterLevels(t *testing.T) {
 	m := image.NewNRGBA(image.Rect(0, 0, 100, 100))
 
@@ -255,6 +261,7 @@ func TestWriterLevels(t *testing.T) {
 	}
 }
 
+// TestSubImage checks encoding an image view with non-zero bounds.
 func TestSubImage(t *testing.T) {
 	m0 := image.NewRGBA(image.Rect(0, 0, 256, 256))
 
@@ -281,6 +288,7 @@ func TestSubImage(t *testing.T) {
 	}
 }
 
+// TestWriteRGBA checks round trips for transparent, opaque, and mixed-alpha images.
 func TestWriteRGBA(t *testing.T) {
 	const width, height = 640, 480
 
@@ -374,6 +382,7 @@ func TestRoundTrip16Bit(t *testing.T) {
 	}
 }
 
+// BenchmarkEncodeGray measures encoding throughput for a 640x480 grayscale image.
 func BenchmarkEncodeGray(b *testing.B) {
 	img := image.NewGray(image.Rect(0, 0, 640, 480))
 
@@ -386,14 +395,17 @@ func BenchmarkEncodeGray(b *testing.B) {
 	}
 }
 
+// pool retains an encoder buffer for reuse in writer tests and benchmarks.
 type pool struct {
 	b *EncoderBuffer
 }
 
+// Get returns the encoder buffer retained from the previous encode.
 func (p *pool) Get() *EncoderBuffer {
 	return p.b
 }
 
+// Put retains b for reuse by the next encode.
 func (p *pool) Put(b *EncoderBuffer) {
 	p.b = b
 }
@@ -485,6 +497,7 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 	}
 }
 
+// BenchmarkEncodeGrayWithBufferPool measures grayscale encoding with buffer reuse.
 func BenchmarkEncodeGrayWithBufferPool(b *testing.B) {
 	img := image.NewGray(image.Rect(0, 0, 640, 480))
 	e := Encoder{
@@ -500,6 +513,7 @@ func BenchmarkEncodeGrayWithBufferPool(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeNRGBOpaque measures encoding throughput for opaque NRGBA pixels.
 func BenchmarkEncodeNRGBOpaque(b *testing.B) {
 	img := image.NewNRGBA(image.Rect(0, 0, 640, 480))
 	// Set all pixels to 0xFF alpha to force opaque mode.
@@ -523,6 +537,7 @@ func BenchmarkEncodeNRGBOpaque(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeNRGBA measures encoding throughput for a non-opaque NRGBA image.
 func BenchmarkEncodeNRGBA(b *testing.B) {
 	img := image.NewNRGBA(image.Rect(0, 0, 640, 480))
 	if img.Opaque() {
@@ -538,6 +553,7 @@ func BenchmarkEncodeNRGBA(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodePaletted measures encoding throughput for an indexed-color image.
 func BenchmarkEncodePaletted(b *testing.B) {
 	img := image.NewPaletted(image.Rect(0, 0, 640, 480), color.Palette{
 		color.RGBA{0, 0, 0, 255},
@@ -553,6 +569,7 @@ func BenchmarkEncodePaletted(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeRGBOpaque measures encoding throughput for opaque RGBA pixels.
 func BenchmarkEncodeRGBOpaque(b *testing.B) {
 	img := image.NewRGBA(image.Rect(0, 0, 640, 480))
 	// Set all pixels to 0xFF alpha to force opaque mode.
@@ -576,6 +593,7 @@ func BenchmarkEncodeRGBOpaque(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeRGBA measures encoding throughput for pixels with mixed alpha.
 func BenchmarkEncodeRGBA(b *testing.B) {
 	const width, height = 640, 480
 
@@ -610,6 +628,7 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeGray16 measures encoding throughput for a 640x480 Gray16 image.
 func BenchmarkEncodeGray16(b *testing.B) {
 	const width, height = 640, 480
 
@@ -630,6 +649,7 @@ func BenchmarkEncodeGray16(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeRGBA64 measures encoding throughput for an opaque RGBA64 image.
 func BenchmarkEncodeRGBA64(b *testing.B) {
 	const width, height = 640, 480
 
@@ -659,6 +679,7 @@ func BenchmarkEncodeRGBA64(b *testing.B) {
 	}
 }
 
+// BenchmarkEncodeNRGBA64 measures encoding throughput for a non-opaque NRGBA64 image.
 func BenchmarkEncodeNRGBA64(b *testing.B) {
 	const width, height = 640, 480
 

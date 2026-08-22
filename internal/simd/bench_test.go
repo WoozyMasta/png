@@ -7,6 +7,7 @@ import "testing"
 // the size filter() and the decode ftUp path operate on per row.
 const rowLen = 640 * 4
 
+// makeRow returns deterministic RGBA row data for SIMD benchmarks.
 func makeRow(seed byte) []byte {
 	b := make([]byte, rowLen)
 	for i := range b {
@@ -16,6 +17,7 @@ func makeRow(seed byte) []byte {
 	return b
 }
 
+// BenchmarkAddInto measures addition throughput for a 640-pixel RGBA row.
 func BenchmarkAddInto(b *testing.B) {
 	dst := makeRow(1)
 	src := makeRow(2)
@@ -29,6 +31,7 @@ func BenchmarkAddInto(b *testing.B) {
 	}
 }
 
+// BenchmarkSubAndSumAbs measures difference and absolute-sum throughput.
 func BenchmarkSubAndSumAbs(b *testing.B) {
 	a := makeRow(1)
 	c := makeRow(2)
@@ -42,6 +45,7 @@ func BenchmarkSubAndSumAbs(b *testing.B) {
 	}
 }
 
+// BenchmarkExpandRGBToRGBA measures RGB-to-RGBA conversion throughput.
 func BenchmarkExpandRGBToRGBA(b *testing.B) {
 	const px = 640
 
@@ -61,6 +65,7 @@ func BenchmarkExpandRGBToRGBA(b *testing.B) {
 	}
 }
 
+// BenchmarkCompactRGBAToRGB measures RGBA-to-RGB conversion throughput.
 func BenchmarkCompactRGBAToRGB(b *testing.B) {
 	const px = 640
 

@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// slowAbs returns the absolute value of x for the reference predictor.
 func slowAbs(x int) int {
 	if x < 0 {
 		return -x
@@ -46,6 +47,7 @@ func slowFilterPaeth(cdat, pdat []byte, bytesPerPixel int) {
 	}
 }
 
+// TestPaeth compares the optimized predictor with the PNG specification formula.
 func TestPaeth(t *testing.T) {
 	for a := 0; a < 256; a += 15 {
 		for b := 0; b < 256; b += 15 {
@@ -61,12 +63,14 @@ func TestPaeth(t *testing.T) {
 	}
 }
 
+// BenchmarkPaeth measures the Paeth predictor's per-pixel cost.
 func BenchmarkPaeth(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		paeth(uint8(i>>16), uint8(i>>8), uint8(i))
 	}
 }
 
+// TestPaethDecode compares the optimized row filter with a simple reference.
 func TestPaethDecode(t *testing.T) {
 	pdat0 := make([]byte, 32)
 	pdat1 := make([]byte, 32)
