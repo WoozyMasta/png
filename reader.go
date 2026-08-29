@@ -50,16 +50,6 @@ const (
 	cbTCA16
 )
 
-// cbPaletted reports whether cb encodes indexed-color data.
-func cbPaletted(cb int) bool {
-	return cbP1 <= cb && cb <= cbP8
-}
-
-// cbTrueColor reports whether cb encodes true-color data without alpha.
-func cbTrueColor(cb int) bool {
-	return cb == cbTC8 || cb == cbTC16
-}
-
 // Filter type, as per the PNG spec.
 const (
 	ftNone    = 0
@@ -75,23 +65,6 @@ const (
 	itNone  = 0
 	itAdam7 = 1
 )
-
-// interlaceScan defines the placement and size of a pass for Adam7 interlacing.
-type interlaceScan struct {
-	xFactor, yFactor, xOffset, yOffset int
-}
-
-// interlacing defines Adam7 interlacing, with 7 passes of reduced images.
-// See https://www.w3.org/TR/PNG/#8Interlace
-var interlacing = []interlaceScan{
-	{8, 8, 0, 0},
-	{8, 8, 4, 0},
-	{4, 8, 0, 4},
-	{4, 4, 2, 0},
-	{2, 4, 0, 2},
-	{2, 2, 1, 0},
-	{1, 2, 0, 1},
-}
 
 // Decoding stage.
 // The PNG specification says that the IHDR, PLTE (if present), tRNS (if present),
@@ -110,6 +83,26 @@ const (
 
 // pngHeader is the eight-byte signature that starts every PNG stream.
 const pngHeader = "\x89PNG\r\n\x1a\n"
+
+// interlacing defines Adam7 interlacing, with 7 passes of reduced images.
+// See https://www.w3.org/TR/PNG/#8Interlace
+var interlacing = []interlaceScan{
+	{8, 8, 0, 0},
+	{8, 8, 4, 0},
+	{4, 8, 0, 4},
+	{4, 4, 2, 0},
+	{2, 4, 0, 2},
+	{2, 2, 1, 0},
+	{1, 2, 0, 1},
+}
+
+// chunkOrderError reports a PNG chunk that appears outside its permitted order.
+var chunkOrderError = FormatError("chunk out of order")
+
+// interlaceScan defines the placement and size of a pass for Adam7 interlacing.
+type interlaceScan struct {
+	xFactor, yFactor, xOffset, yOffset int
+}
 
 // DecoderBufferPool is an interface for getting
 // and returning temporary byte slices when decoding multiple images.
@@ -148,17 +141,65 @@ type decoder struct {
 // A FormatError reports that the input is not a valid PNG.
 type FormatError string
 
-// Error returns the prefixed message for an invalid PNG format.
-func (e FormatError) Error() string { return "png: invalid format: " + string(e) }
-
-// chunkOrderError reports a PNG chunk that appears outside its permitted order.
-var chunkOrderError = FormatError("chunk out of order")
-
 // An UnsupportedError reports that the input uses a valid but unimplemented PNG feature.
 type UnsupportedError string
 
+// Error returns the prefixed message for an invalid PNG format.
+func (e FormatError) Error() string { return "png: invalid format: " + string(e) }
+
 // Error returns the prefixed message for an unsupported PNG feature.
 func (e UnsupportedError) Error() string { return "png: unsupported feature: " + string(e) }
+
+/*
+Read presents one or more IDAT chunks as one continuous stream
+(minus the intermediate chunk headers and footers).
+If the PNG data looked like:
+
+	... len0 IDAT xxx crc0 len1 IDAT yy crc1 len2 IEND crc2
+
+then this reader presents xxxyy.
+For well-formed PNG data, the decoder state immediately
+before the first Read call is that d.r is positioned
+between the first IDAT and xxx, and the decoder state immediately
+after the last Read call is that d.r is positioned between yy and crc1.
+*/
+func (d *decoder) Read(p []byte) (int, error) {
+	if len(p) == 0 {
+		return 0, nil
+	}
+
+	for d.idatLength == 0 {
+		// We have exhausted an IDAT chunk. Verify the checksum of that chunk.
+		if err := d.verifyChecksum(); err != nil {
+			return 0, err
+		}
+
+		// Read the length and chunk type of the next chunk, and check that
+		// it is an IDAT chunk.
+		if _, err := io.ReadFull(d.r, d.tmp[:8]); err != nil {
+			return 0, err
+		}
+
+		d.idatLength = binary.BigEndian.Uint32(d.tmp[:4])
+		if string(d.tmp[4:8]) != "IDAT" {
+			return 0, FormatError("not enough pixel data")
+		}
+
+		d.crc.Reset()
+		d.crc.Write(d.tmp[4:8])
+	}
+
+	if int(d.idatLength) < 0 {
+		return 0, UnsupportedError("IDAT chunk length overflow")
+	}
+
+	n, err := d.r.Read(p[:min(len(p), int(d.idatLength))])
+	d.crc.Write(p[:n])
+
+	d.idatLength -= uint32(n)
+
+	return n, err
+}
 
 // parseIHDR validates the image header and initializes its dimensions and color type.
 func (d *decoder) parseIHDR(length uint32) error {
@@ -395,57 +436,6 @@ func (d *decoder) parsetRNS(length uint32) error {
 	}
 
 	return d.verifyChecksum()
-}
-
-/*
-Read presents one or more IDAT chunks as one continuous stream
-(minus the intermediate chunk headers and footers).
-If the PNG data looked like:
-
-	... len0 IDAT xxx crc0 len1 IDAT yy crc1 len2 IEND crc2
-
-then this reader presents xxxyy.
-For well-formed PNG data, the decoder state immediately
-before the first Read call is that d.r is positioned
-between the first IDAT and xxx, and the decoder state immediately
-after the last Read call is that d.r is positioned between yy and crc1.
-*/
-func (d *decoder) Read(p []byte) (int, error) {
-	if len(p) == 0 {
-		return 0, nil
-	}
-
-	for d.idatLength == 0 {
-		// We have exhausted an IDAT chunk. Verify the checksum of that chunk.
-		if err := d.verifyChecksum(); err != nil {
-			return 0, err
-		}
-
-		// Read the length and chunk type of the next chunk, and check that
-		// it is an IDAT chunk.
-		if _, err := io.ReadFull(d.r, d.tmp[:8]); err != nil {
-			return 0, err
-		}
-
-		d.idatLength = binary.BigEndian.Uint32(d.tmp[:4])
-		if string(d.tmp[4:8]) != "IDAT" {
-			return 0, FormatError("not enough pixel data")
-		}
-
-		d.crc.Reset()
-		d.crc.Write(d.tmp[4:8])
-	}
-
-	if int(d.idatLength) < 0 {
-		return 0, UnsupportedError("IDAT chunk length overflow")
-	}
-
-	n, err := d.r.Read(p[:min(len(p), int(d.idatLength))])
-	d.crc.Write(p[:n])
-
-	d.idatLength -= uint32(n)
-
-	return n, err
 }
 
 // decode decodes the IDAT data into an image.
@@ -1394,4 +1384,14 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 // init registers the PNG format with the image package.
 func init() {
 	image.RegisterFormat("png", pngHeader, Decode, DecodeConfig)
+}
+
+// cbPaletted reports whether cb encodes indexed-color data.
+func cbPaletted(cb int) bool {
+	return cbP1 <= cb && cb <= cbP8
+}
+
+// cbTrueColor reports whether cb encodes true-color data without alpha.
+func cbTrueColor(cb int) bool {
+	return cb == cbTC8 || cb == cbTC16
 }

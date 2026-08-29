@@ -10,43 +10,6 @@ import (
 	"testing"
 )
 
-// slowAbs returns the absolute value of x for the reference predictor.
-func slowAbs(x int) int {
-	if x < 0 {
-		return -x
-	}
-
-	return x
-}
-
-// slowPaeth is a slow but simple implementation of the Paeth function.
-// It is a straight port of the sample code in the PNG spec, section 9.4.
-func slowPaeth(a, b, c uint8) uint8 {
-	p := int(a) + int(b) - int(c)
-	pa := slowAbs(p - int(a))
-	pb := slowAbs(p - int(b))
-	pc := slowAbs(p - int(c))
-
-	if pa <= pb && pa <= pc {
-		return a
-	} else if pb <= pc {
-		return b
-	}
-
-	return c
-}
-
-// slowFilterPaeth is a slow but simple implementation of func filterPaeth.
-func slowFilterPaeth(cdat, pdat []byte, bytesPerPixel int) {
-	for i := range bytesPerPixel {
-		cdat[i] += paeth(0, pdat[i], 0)
-	}
-
-	for i := bytesPerPixel; i < len(cdat); i++ {
-		cdat[i] += paeth(cdat[i-bytesPerPixel], pdat[i], pdat[i-bytesPerPixel])
-	}
-}
-
 // TestPaeth compares the optimized predictor with the PNG specification formula.
 func TestPaeth(t *testing.T) {
 	for a := 0; a < 256; a += 15 {
@@ -103,5 +66,42 @@ func TestPaethDecode(t *testing.T) {
 				break
 			}
 		}
+	}
+}
+
+// slowAbs returns the absolute value of x for the reference predictor.
+func slowAbs(x int) int {
+	if x < 0 {
+		return -x
+	}
+
+	return x
+}
+
+// slowPaeth is a slow but simple implementation of the Paeth function.
+// It is a straight port of the sample code in the PNG spec, section 9.4.
+func slowPaeth(a, b, c uint8) uint8 {
+	p := int(a) + int(b) - int(c)
+	pa := slowAbs(p - int(a))
+	pb := slowAbs(p - int(b))
+	pc := slowAbs(p - int(c))
+
+	if pa <= pb && pa <= pc {
+		return a
+	} else if pb <= pc {
+		return b
+	}
+
+	return c
+}
+
+// slowFilterPaeth is a slow but simple implementation of func filterPaeth.
+func slowFilterPaeth(cdat, pdat []byte, bytesPerPixel int) {
+	for i := range bytesPerPixel {
+		cdat[i] += paeth(0, pdat[i], 0)
+	}
+
+	for i := bytesPerPixel; i < len(cdat); i++ {
+		cdat[i] += paeth(cdat[i-bytesPerPixel], pdat[i], pdat[i-bytesPerPixel])
 	}
 }

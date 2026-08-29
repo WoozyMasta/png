@@ -75,17 +75,6 @@ var filenamesShort = []string{
 	"basn6a16",
 }
 
-// readPNG opens filename and decodes its contents as a PNG image.
-func readPNG(filename string) (image.Image, error) {
-	f, err := os.Open(filename)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-
-	return Decode(f)
-}
-
 // fakebKGDs maps from filenames to fake bKGD chunks for our approximation to
 // the sng command-line tool. Package png doesn't keep that metadata when
 // png.Decode returns an image.Image.
@@ -132,268 +121,21 @@ var fakeIHDRUsings = map[string]string{
 	"ftbwn0g16": "    using grayscale;\n",
 }
 
-// An approximation of the sng command-line tool.
-func sng(w io.WriteCloser, filename string, png image.Image) {
-	defer w.Close()
-
-	bounds := png.Bounds()
-	cm := png.ColorModel()
-
-	var bitdepth int
-
-	switch cm {
-	case color.RGBAModel, color.NRGBAModel, color.AlphaModel, color.GrayModel:
-		bitdepth = 8
-
-	default:
-		bitdepth = 16
-	}
-
-	cpm, _ := cm.(color.Palette)
-
-	var paletted *image.Paletted
-
-	if cpm != nil {
-		switch {
-		case len(cpm) <= 2:
-			bitdepth = 1
-
-		case len(cpm) <= 4:
-			bitdepth = 2
-
-		case len(cpm) <= 16:
-			bitdepth = 4
-
-		default:
-			bitdepth = 8
-		}
-
-		paletted = png.(*image.Paletted)
-	}
-
-	// Write the filename and IHDR.
-	io.WriteString(w, "#SNG: from "+filename+".png\nIHDR {\n")
-	fmt.Fprintf(w, "    width: %d; height: %d; bitdepth: %d;\n", bounds.Dx(), bounds.Dy(), bitdepth)
-
-	if s, ok := fakeIHDRUsings[filename]; ok {
-		io.WriteString(w, s)
-	} else {
-		switch {
-		case cm == color.RGBAModel, cm == color.RGBA64Model:
-			io.WriteString(w, "    using color;\n")
-
-		case cm == color.NRGBAModel, cm == color.NRGBA64Model:
-			io.WriteString(w, "    using color alpha;\n")
-
-		case cm == color.GrayModel, cm == color.Gray16Model:
-			io.WriteString(w, "    using grayscale;\n")
-
-		case cpm != nil:
-			io.WriteString(w, "    using color palette;\n")
-
-		default:
-			io.WriteString(w, "unknown PNG decoder color model\n")
-		}
-	}
-
-	io.WriteString(w, "}\n")
-
-	// We fake a gAMA chunk. The test files have a gAMA chunk but the go PNG
-	// parser ignores it (the PNG spec section 11.3 says "Ancillary chunks may
-	// be ignored by a decoder").
-	if s, ok := fakegAMAs[filename]; ok {
-		io.WriteString(w, s)
-	} else {
-		io.WriteString(w, "gAMA {1.0000}\n")
-	}
-
-	// Write the PLTE and tRNS (if applicable).
-	useTransparent := false
-
-	if cpm != nil {
-		lastAlpha := -1
-
-		io.WriteString(w, "PLTE {\n")
-
-		for i, c := range cpm {
-			var r, g, b, a uint8
-
-			switch c := c.(type) {
-			case color.RGBA:
-				r, g, b, a = c.R, c.G, c.B, 0xff
-
-			case color.NRGBA:
-				r, g, b, a = c.R, c.G, c.B, c.A
-
-			default:
-				panic("unknown palette color type")
-			}
-
-			if a != 0xff {
-				lastAlpha = i
-			}
-
-			fmt.Fprintf(w, "    (%3d,%3d,%3d)     # rgb = (0x%02x,0x%02x,0x%02x)\n", r, g, b, r, g, b)
-		}
-
-		io.WriteString(w, "}\n")
-
-		if s, ok := fakebKGDs[filename]; ok {
-			io.WriteString(w, s)
-		}
-
-		if lastAlpha != -1 {
-			io.WriteString(w, "tRNS {\n")
-
-			for i := 0; i <= lastAlpha; i++ {
-				_, _, _, a := cpm[i].RGBA()
-				a >>= 8
-				fmt.Fprintf(w, " %d", a)
-			}
-
-			io.WriteString(w, "}\n")
-		}
-	} else if strings.HasPrefix(filename, "ft") {
-		if s, ok := fakebKGDs[filename]; ok {
-			io.WriteString(w, s)
-		}
-
-		// We fake a tRNS chunk. The test files' grayscale
-		// and truecolor transparent images all have their top left corner transparent.
-		switch c := png.At(0, 0).(type) {
-		case color.NRGBA:
-			if c.A == 0 {
-				useTransparent = true
-
-				io.WriteString(w, "tRNS {\n")
-
-				switch filename {
-				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
-					// The standard image package doesn't have a "gray with alpha" type.
-					// Instead, we use an image.NRGBA.
-					fmt.Fprintf(w, "    gray: %d;\n", c.R)
-
-				default:
-					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
-				}
-
-				io.WriteString(w, "}\n")
-			}
-
-		case color.NRGBA64:
-			if c.A == 0 {
-				useTransparent = true
-
-				io.WriteString(w, "tRNS {\n")
-
-				switch filename {
-				case "ftbwn0g16":
-					// The standard image package doesn't have a "gray16 with alpha" type.
-					// Instead, we use an image.NRGBA64.
-					fmt.Fprintf(w, "    gray: %d;\n", c.R)
-
-				default:
-					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
-				}
-
-				io.WriteString(w, "}\n")
-			}
-		}
-	}
-
-	// Write the IMAGE.
-	io.WriteString(w, "IMAGE {\n    pixels hex\n")
-
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		switch {
-		case cm == color.GrayModel:
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				gray := png.At(x, y).(color.Gray)
-				fmt.Fprintf(w, "%02x", gray.Y)
-			}
-
-		case cm == color.Gray16Model:
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				gray16 := png.At(x, y).(color.Gray16)
-				fmt.Fprintf(w, "%04x ", gray16.Y)
-			}
-
-		case cm == color.RGBAModel:
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				rgba := png.At(x, y).(color.RGBA)
-				fmt.Fprintf(w, "%02x%02x%02x ", rgba.R, rgba.G, rgba.B)
-			}
-
-		case cm == color.RGBA64Model:
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				rgba64 := png.At(x, y).(color.RGBA64)
-				fmt.Fprintf(w, "%04x%04x%04x ", rgba64.R, rgba64.G, rgba64.B)
-			}
-
-		case cm == color.NRGBAModel:
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				nrgba := png.At(x, y).(color.NRGBA)
-
-				switch filename {
-				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
-					fmt.Fprintf(w, "%02x", nrgba.R)
-
-				default:
-					if useTransparent {
-						fmt.Fprintf(w, "%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B)
-					} else {
-						fmt.Fprintf(w, "%02x%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B, nrgba.A)
-					}
-				}
-			}
-
-		case cm == color.NRGBA64Model:
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				nrgba64 := png.At(x, y).(color.NRGBA64)
-
-				switch filename {
-				case "ftbwn0g16":
-					fmt.Fprintf(w, "%04x ", nrgba64.R)
-
-				default:
-					if useTransparent {
-						fmt.Fprintf(w, "%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B)
-					} else {
-						fmt.Fprintf(w, "%04x%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B, nrgba64.A)
-					}
-				}
-			}
-
-		case cpm != nil:
-			var b, c int
-
-			for x := bounds.Min.X; x < bounds.Max.X; x++ {
-				b = b<<uint(bitdepth) | int(paletted.ColorIndexAt(x, y))
-				c++
-
-				if c == 8/bitdepth {
-					fmt.Fprintf(w, "%02x", b)
-
-					b = 0
-					c = 0
-				}
-			}
-
-			if c != 0 {
-				for c != 8/bitdepth {
-					b = b << uint(bitdepth)
-					c++
-				}
-
-				fmt.Fprintf(w, "%02x", b)
-			}
-		}
-
-		io.WriteString(w, "\n")
-	}
-
-	io.WriteString(w, "}\n")
+// readerErrors lists malformed PNG fixtures and their expected error messages.
+var readerErrors = []struct {
+	file string
+	err  string
+}{
+	{"invalid-zlib.png", "zlib: invalid checksum"},
+	{"invalid-crc32.png", "invalid checksum"},
+	{"invalid-noend.png", "unexpected EOF"},
+	{"invalid-trunc.png", "unexpected EOF"},
 }
+
+// dirtyPool is a DecoderBufferPool that hands out freshly allocated but non-zeroed ("poisoned") buffers.
+// It proves that the decoder itself zeroes the previous-row buffer for the first row of each pass,
+// rather than relying on the pool to return clean memory.
+type dirtyPool struct{}
 
 // TestReader compares decoded PNG Suite fixtures with their SNG references.
 func TestReader(t *testing.T) {
@@ -487,17 +229,6 @@ func TestReader(t *testing.T) {
 			t.Error(fn, sb.Err())
 		}
 	}
-}
-
-// readerErrors lists malformed PNG fixtures and their expected error messages.
-var readerErrors = []struct {
-	file string
-	err  string
-}{
-	{"invalid-zlib.png", "zlib: invalid checksum"},
-	{"invalid-crc32.png", "invalid checksum"},
-	{"invalid-noend.png", "unexpected EOF"},
-	{"invalid-trunc.png", "unexpected EOF"},
 }
 
 // TestReaderError checks error results for malformed PNG fixtures.
@@ -894,20 +625,20 @@ func TestDimensionOverflow(t *testing.T) {
 		if nPixels := int64(cfg.Width) * int64(cfg.Height); nPixels > 0x7f000000 ||
 			(have32BitInts && nPixels*8+int64(cfg.Width)*16 > max32BitDecodeMemory) {
 			/*
-			In theory, calling Decode would succeed, given several gigabytes of memory.
-			In practice, trying to make a []uint8 big enough
-			to hold all of the pixels can often result in OOM (out of memory).
-			OOM is unrecoverable; we can't write a test that passes when OOM happens.
-			Instead we skip the Decode call (and its tests).
+				In theory, calling Decode would succeed, given several gigabytes of memory.
+				In practice, trying to make a []uint8 big enough
+				to hold all of the pixels can often result in OOM (out of memory).
+				OOM is unrecoverable; we can't write a test that passes when OOM happens.
+				Instead we skip the Decode call (and its tests).
 			*/
 			continue
 		} else if testing.Short() {
 			/*
-			Even for smaller image dimensions, calling Decode might allocate 1 GiB or more of memory.
-			This is usually feasible, and we want	to check that calling Decode
-			doesn't panic if there's enough memory,
-			but we provide a runtime switch (testing.Short) to skip	these if it would OOM.
-			See also http://golang.org/issue/5050 "decoding... images can cause huge memory allocations".
+				Even for smaller image dimensions, calling Decode might allocate 1 GiB or more of memory.
+				This is usually feasible, and we want	to check that calling Decode
+				doesn't panic if there's enough memory,
+				but we provide a runtime switch (testing.Short) to skip	these if it would OOM.
+				See also http://golang.org/issue/5050 "decoding... images can cause huge memory allocations".
 			*/
 			continue
 		}
@@ -925,17 +656,17 @@ func TestDimensionOverflow(t *testing.T) {
 
 // TestDecodePalettedWithTransparency checks that tRNS alpha is applied to palette entries.
 func TestDecodePalettedWithTransparency(t *testing.T) {
-/*
-These bytes come from https://go.dev/issue/54325
+	/*
+	   These bytes come from https://go.dev/issue/54325
 
-Per the PNG spec, a PLTE chunk contains 3 (not 4) bytes per palette entry: RGB (not RGBA).
-The alpha value comes from the optional tRNS chunk.
-Here, the PLTE chunk (0x50, 0x4c, 0x54, 0x45, etc) has 16 entries (0x30 = 48 bytes)
-and the tRNS chunk (0x74, 0x52, 0x4e, 0x53, etc) has 1 entry (0x01 = 1 byte)
-that sets the first palette entry's alpha to zero.
+	   Per the PNG spec, a PLTE chunk contains 3 (not 4) bytes per palette entry: RGB (not RGBA).
+	   The alpha value comes from the optional tRNS chunk.
+	   Here, the PLTE chunk (0x50, 0x4c, 0x54, 0x45, etc) has 16 entries (0x30 = 48 bytes)
+	   and the tRNS chunk (0x74, 0x52, 0x4e, 0x53, etc) has 1 entry (0x01 = 1 byte)
+	   that sets the first palette entry's alpha to zero.
 
-Both Decode and DecodeConfig should pick up that the first palette entry's alpha is zero.
-*/
+	   Both Decode and DecodeConfig should pick up that the first palette entry's alpha is zero.
+	*/
 	src := []byte{
 		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
 		0x00, 0x00, 0x00, 0x20, 0x00, 0x00, 0x00, 0x20, 0x04, 0x03, 0x00, 0x00, 0x00, 0x81, 0x54, 0x67,
@@ -978,11 +709,6 @@ Both Decode and DecodeConfig should pick up that the first palette entry's alpha
 	}
 }
 
-// dirtyPool is a DecoderBufferPool that hands out freshly allocated but non-zeroed ("poisoned") buffers.
-// It proves that the decoder itself zeroes the previous-row buffer for the first row of each pass,
-// rather than relying on the pool to return clean memory.
-type dirtyPool struct{}
-
 // Get returns a freshly allocated buffer filled with non-zero bytes.
 func (dirtyPool) Get(size int) []byte {
 	b := make([]byte, size)
@@ -995,58 +721,6 @@ func (dirtyPool) Get(size int) []byte {
 
 // Put discards the buffer so the test can control its contents on every request.
 func (dirtyPool) Put([]byte) {}
-
-// pngChunk assembles a single PNG chunk (length, type, data, CRC).
-func pngChunk(typ string, data []byte) []byte {
-	out := make([]byte, 0, 12+len(data))
-
-	var buf [4]byte
-
-	binary.BigEndian.PutUint32(buf[:], uint32(len(data)))
-
-	out = append(out, buf[:]...)
-	out = append(out, typ...)
-	out = append(out, data...)
-	crc := crc32.NewIEEE()
-	crc.Write([]byte(typ))
-	crc.Write(data)
-	binary.BigEndian.PutUint32(buf[:], crc.Sum32())
-
-	return append(out, buf[:]...)
-}
-
-// makeGray8PNG builds a non-interlaced 8-bit grayscale PNG from raw filtered
-// scanlines (a leading filter-type byte followed by width bytes per row).
-func makeGray8PNG(t *testing.T, width, height int, scanlines []byte) []byte {
-	t.Helper()
-
-	ihdr := make([]byte, 13)
-	binary.BigEndian.PutUint32(ihdr[0:4], uint32(width))
-	binary.BigEndian.PutUint32(ihdr[4:8], uint32(height))
-
-	ihdr[8] = 8 // bit depth
-	ihdr[9] = 0 // color type: grayscale
-	// ihdr[10..12] compression/filter/interlace default to 0.
-
-	var comp bytes.Buffer
-
-	zw := zlib.NewWriter(&comp)
-
-	if _, err := zw.Write(scanlines); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := zw.Close(); err != nil {
-		t.Fatal(err)
-	}
-
-	out := []byte(pngHeader)
-	out = append(out, pngChunk("IHDR", ihdr)...)
-	out = append(out, pngChunk("IDAT", comp.Bytes())...)
-	out = append(out, pngChunk("IEND", nil)...)
-
-	return out
-}
 
 // TestDecoderBufferPoolFirstRowFilters checks that decoding through a dirty buffer pool
 // matches the reference (no-pool) decode for every filter type.
@@ -1155,27 +829,6 @@ func TestDecoderBufferPoolRoundtrip(t *testing.T) {
 	}
 }
 
-// benchmarkDecode measures decoding throughput for a PNG fixture.
-func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
-	data, err := os.ReadFile(filename)
-	if err != nil {
-		b.Fatal(err)
-	}
-
-	cfg, err := DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		b.Fatal(err)
-	}
-
-	b.SetBytes(int64(cfg.Width * cfg.Height * bytesPerPixel))
-	b.ReportAllocs()
-	b.ResetTimer()
-
-	for i := 0; i < b.N; i++ {
-		Decode(bytes.NewReader(data))
-	}
-}
-
 // BenchmarkDecodeGray measures decoding throughput for an 8-bit grayscale image.
 func BenchmarkDecodeGray(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchGray.png", 1)
@@ -1204,30 +857,6 @@ func BenchmarkDecodeRGB(b *testing.B) {
 // BenchmarkDecodeInterlacing measures decoding throughput for an Adam7 image.
 func BenchmarkDecodeInterlacing(b *testing.B) {
 	benchmarkDecode(b, "testdata/benchRGB-interlace.png", 4)
-}
-
-// benchmarkDecodeImage encodes m once (outside the timed loop)
-// and then benchmarks decoding it.
-// Used for formats that have no committed testdata file,
-// notably the 16-bit color types.
-func benchmarkDecodeImage(b *testing.B, m image.Image, bytesPerPixel int) {
-	var buf bytes.Buffer
-
-	if err := Encode(&buf, m); err != nil {
-		b.Fatal(err)
-	}
-
-	data := buf.Bytes()
-	bd := m.Bounds()
-	b.SetBytes(int64(bd.Dx() * bd.Dy() * bytesPerPixel))
-	b.ReportAllocs()
-	b.ResetTimer()
-
-	for i := 0; i < b.N; i++ {
-		if _, err := Decode(bytes.NewReader(data)); err != nil {
-			b.Fatal(err)
-		}
-	}
 }
 
 // BenchmarkDecodeGray16 measures decoding throughput for a generated Gray16 image.
@@ -1287,4 +916,375 @@ func BenchmarkDecodeNRGBA64(b *testing.B) {
 	}
 
 	benchmarkDecodeImage(b, m, 8)
+}
+
+// readPNG opens filename and decodes its contents as a PNG image.
+func readPNG(filename string) (image.Image, error) {
+	f, err := os.Open(filename)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	return Decode(f)
+}
+
+// An approximation of the sng command-line tool.
+func sng(w io.WriteCloser, filename string, png image.Image) {
+	defer w.Close()
+
+	bounds := png.Bounds()
+	cm := png.ColorModel()
+
+	var bitdepth int
+
+	switch cm {
+	case color.RGBAModel, color.NRGBAModel, color.AlphaModel, color.GrayModel:
+		bitdepth = 8
+
+	default:
+		bitdepth = 16
+	}
+
+	cpm, _ := cm.(color.Palette)
+
+	var paletted *image.Paletted
+
+	if cpm != nil {
+		switch {
+		case len(cpm) <= 2:
+			bitdepth = 1
+
+		case len(cpm) <= 4:
+			bitdepth = 2
+
+		case len(cpm) <= 16:
+			bitdepth = 4
+
+		default:
+			bitdepth = 8
+		}
+
+		paletted = png.(*image.Paletted)
+	}
+
+	// Write the filename and IHDR.
+	io.WriteString(w, "#SNG: from "+filename+".png\nIHDR {\n")
+	fmt.Fprintf(w, "    width: %d; height: %d; bitdepth: %d;\n", bounds.Dx(), bounds.Dy(), bitdepth)
+
+	if s, ok := fakeIHDRUsings[filename]; ok {
+		io.WriteString(w, s)
+	} else {
+		switch {
+		case cm == color.RGBAModel, cm == color.RGBA64Model:
+			io.WriteString(w, "    using color;\n")
+
+		case cm == color.NRGBAModel, cm == color.NRGBA64Model:
+			io.WriteString(w, "    using color alpha;\n")
+
+		case cm == color.GrayModel, cm == color.Gray16Model:
+			io.WriteString(w, "    using grayscale;\n")
+
+		case cpm != nil:
+			io.WriteString(w, "    using color palette;\n")
+
+		default:
+			io.WriteString(w, "unknown PNG decoder color model\n")
+		}
+	}
+
+	io.WriteString(w, "}\n")
+
+	// We fake a gAMA chunk. The test files have a gAMA chunk but the go PNG
+	// parser ignores it (the PNG spec section 11.3 says "Ancillary chunks may
+	// be ignored by a decoder").
+	if s, ok := fakegAMAs[filename]; ok {
+		io.WriteString(w, s)
+	} else {
+		io.WriteString(w, "gAMA {1.0000}\n")
+	}
+
+	// Write the PLTE and tRNS (if applicable).
+	useTransparent := false
+
+	if cpm != nil {
+		lastAlpha := -1
+
+		io.WriteString(w, "PLTE {\n")
+
+		for i, c := range cpm {
+			var r, g, b, a uint8
+
+			switch c := c.(type) {
+			case color.RGBA:
+				r, g, b, a = c.R, c.G, c.B, 0xff
+
+			case color.NRGBA:
+				r, g, b, a = c.R, c.G, c.B, c.A
+
+			default:
+				panic("unknown palette color type")
+			}
+
+			if a != 0xff {
+				lastAlpha = i
+			}
+
+			fmt.Fprintf(w, "    (%3d,%3d,%3d)     # rgb = (0x%02x,0x%02x,0x%02x)\n", r, g, b, r, g, b)
+		}
+
+		io.WriteString(w, "}\n")
+
+		if s, ok := fakebKGDs[filename]; ok {
+			io.WriteString(w, s)
+		}
+
+		if lastAlpha != -1 {
+			io.WriteString(w, "tRNS {\n")
+
+			for i := 0; i <= lastAlpha; i++ {
+				_, _, _, a := cpm[i].RGBA()
+				a >>= 8
+				fmt.Fprintf(w, " %d", a)
+			}
+
+			io.WriteString(w, "}\n")
+		}
+	} else if strings.HasPrefix(filename, "ft") {
+		if s, ok := fakebKGDs[filename]; ok {
+			io.WriteString(w, s)
+		}
+
+		// We fake a tRNS chunk. The test files' grayscale
+		// and truecolor transparent images all have their top left corner transparent.
+		switch c := png.At(0, 0).(type) {
+		case color.NRGBA:
+			if c.A == 0 {
+				useTransparent = true
+
+				io.WriteString(w, "tRNS {\n")
+
+				switch filename {
+				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
+					// The standard image package doesn't have a "gray with alpha" type.
+					// Instead, we use an image.NRGBA.
+					fmt.Fprintf(w, "    gray: %d;\n", c.R)
+
+				default:
+					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
+				}
+
+				io.WriteString(w, "}\n")
+			}
+
+		case color.NRGBA64:
+			if c.A == 0 {
+				useTransparent = true
+
+				io.WriteString(w, "tRNS {\n")
+
+				switch filename {
+				case "ftbwn0g16":
+					// The standard image package doesn't have a "gray16 with alpha" type.
+					// Instead, we use an image.NRGBA64.
+					fmt.Fprintf(w, "    gray: %d;\n", c.R)
+
+				default:
+					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
+				}
+
+				io.WriteString(w, "}\n")
+			}
+		}
+	}
+
+	// Write the IMAGE.
+	io.WriteString(w, "IMAGE {\n    pixels hex\n")
+
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		switch {
+		case cm == color.GrayModel:
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				gray := png.At(x, y).(color.Gray)
+				fmt.Fprintf(w, "%02x", gray.Y)
+			}
+
+		case cm == color.Gray16Model:
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				gray16 := png.At(x, y).(color.Gray16)
+				fmt.Fprintf(w, "%04x ", gray16.Y)
+			}
+
+		case cm == color.RGBAModel:
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				rgba := png.At(x, y).(color.RGBA)
+				fmt.Fprintf(w, "%02x%02x%02x ", rgba.R, rgba.G, rgba.B)
+			}
+
+		case cm == color.RGBA64Model:
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				rgba64 := png.At(x, y).(color.RGBA64)
+				fmt.Fprintf(w, "%04x%04x%04x ", rgba64.R, rgba64.G, rgba64.B)
+			}
+
+		case cm == color.NRGBAModel:
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				nrgba := png.At(x, y).(color.NRGBA)
+
+				switch filename {
+				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
+					fmt.Fprintf(w, "%02x", nrgba.R)
+
+				default:
+					if useTransparent {
+						fmt.Fprintf(w, "%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B)
+					} else {
+						fmt.Fprintf(w, "%02x%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B, nrgba.A)
+					}
+				}
+			}
+
+		case cm == color.NRGBA64Model:
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				nrgba64 := png.At(x, y).(color.NRGBA64)
+
+				switch filename {
+				case "ftbwn0g16":
+					fmt.Fprintf(w, "%04x ", nrgba64.R)
+
+				default:
+					if useTransparent {
+						fmt.Fprintf(w, "%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B)
+					} else {
+						fmt.Fprintf(w, "%04x%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B, nrgba64.A)
+					}
+				}
+			}
+
+		case cpm != nil:
+			var b, c int
+
+			for x := bounds.Min.X; x < bounds.Max.X; x++ {
+				b = b<<uint(bitdepth) | int(paletted.ColorIndexAt(x, y))
+				c++
+
+				if c == 8/bitdepth {
+					fmt.Fprintf(w, "%02x", b)
+
+					b = 0
+					c = 0
+				}
+			}
+
+			if c != 0 {
+				for c != 8/bitdepth {
+					b = b << uint(bitdepth)
+					c++
+				}
+
+				fmt.Fprintf(w, "%02x", b)
+			}
+		}
+
+		io.WriteString(w, "\n")
+	}
+
+	io.WriteString(w, "}\n")
+}
+
+// pngChunk assembles a single PNG chunk (length, type, data, CRC).
+func pngChunk(typ string, data []byte) []byte {
+	out := make([]byte, 0, 12+len(data))
+
+	var buf [4]byte
+
+	binary.BigEndian.PutUint32(buf[:], uint32(len(data)))
+
+	out = append(out, buf[:]...)
+	out = append(out, typ...)
+	out = append(out, data...)
+	crc := crc32.NewIEEE()
+	crc.Write([]byte(typ))
+	crc.Write(data)
+	binary.BigEndian.PutUint32(buf[:], crc.Sum32())
+
+	return append(out, buf[:]...)
+}
+
+// makeGray8PNG builds a non-interlaced 8-bit grayscale PNG from raw filtered
+// scanlines (a leading filter-type byte followed by width bytes per row).
+func makeGray8PNG(t *testing.T, width, height int, scanlines []byte) []byte {
+	t.Helper()
+
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:4], uint32(width))
+	binary.BigEndian.PutUint32(ihdr[4:8], uint32(height))
+
+	ihdr[8] = 8 // bit depth
+	ihdr[9] = 0 // color type: grayscale
+	// ihdr[10..12] compression/filter/interlace default to 0.
+
+	var comp bytes.Buffer
+
+	zw := zlib.NewWriter(&comp)
+
+	if _, err := zw.Write(scanlines); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	out := []byte(pngHeader)
+	out = append(out, pngChunk("IHDR", ihdr)...)
+	out = append(out, pngChunk("IDAT", comp.Bytes())...)
+	out = append(out, pngChunk("IEND", nil)...)
+
+	return out
+}
+
+// benchmarkDecode measures decoding throughput for a PNG fixture.
+func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
+	data, err := os.ReadFile(filename)
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	cfg, err := DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		b.Fatal(err)
+	}
+
+	b.SetBytes(int64(cfg.Width * cfg.Height * bytesPerPixel))
+	b.ReportAllocs()
+	b.ResetTimer()
+
+	for i := 0; i < b.N; i++ {
+		Decode(bytes.NewReader(data))
+	}
+}
+
+// benchmarkDecodeImage encodes m once (outside the timed loop)
+// and then benchmarks decoding it.
+// Used for formats that have no committed testdata file,
+// notably the 16-bit color types.
+func benchmarkDecodeImage(b *testing.B, m image.Image, bytesPerPixel int) {
+	var buf bytes.Buffer
+
+	if err := Encode(&buf, m); err != nil {
+		b.Fatal(err)
+	}
+
+	data := buf.Bytes()
+	bd := m.Bounds()
+	b.SetBytes(int64(bd.Dx() * bd.Dy() * bytesPerPixel))
+	b.ReportAllocs()
+	b.ResetTimer()
+
+	for i := 0; i < b.N; i++ {
+		if _, err := Decode(bytes.NewReader(data)); err != nil {
+			b.Fatal(err)
+		}
+	}
 }

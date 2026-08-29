@@ -10,25 +10,9 @@ import (
 // multiples so the vector body and the scalar tail are both exercised.
 var testLengths = []int{0, 1, 7, 15, 16, 17, 31, 32, 33, 48, 63, 64, 255, 256, 257, 1000}
 
-// randBytes returns n pseudo-random bytes from r.
-func randBytes(n int, r *rand.Rand) []byte {
-	b := make([]byte, n)
-	for i := range b {
-		b[i] = byte(r.Intn(256))
-	}
-
-	return b
-}
-
-// refAbs8 is the PNG spec definition, kept independent of the kernels
-// so the test does not validate the implementation against itself.
-func refAbs8(d byte) int {
-	if d < 128 {
-		return int(d)
-	}
-
-	return 256 - int(d)
-}
+// pixelCounts spans below the SIMD threshold (<6 px => fully scalar), exact
+// 4-pixel group boundaries, and odd remainders that exercise the scalar tail.
+var pixelCounts = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 63, 64, 65, 640}
 
 // TestAddInto compares the byte-add kernel with a scalar reference.
 func TestAddInto(t *testing.T) {
@@ -76,10 +60,6 @@ func TestSubAndSumAbs(t *testing.T) {
 	}
 }
 
-// pixelCounts spans below the SIMD threshold (<6 px => fully scalar), exact
-// 4-pixel group boundaries, and odd remainders that exercise the scalar tail.
-var pixelCounts = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 63, 64, 65, 640}
-
 // TestExpandRGBToRGBA verifies RGB expansion and opaque alpha bytes.
 func TestExpandRGBToRGBA(t *testing.T) {
 	r := rand.New(rand.NewSource(4))
@@ -122,4 +102,24 @@ func TestCompactRGBAToRGB(t *testing.T) {
 			t.Fatalf("CompactRGBAToRGB px=%d:\n got %x\nwant %x", px, got, want)
 		}
 	}
+}
+
+// randBytes returns n pseudo-random bytes from r.
+func randBytes(n int, r *rand.Rand) []byte {
+	b := make([]byte, n)
+	for i := range b {
+		b[i] = byte(r.Intn(256))
+	}
+
+	return b
+}
+
+// refAbs8 is the PNG spec definition, kept independent of the kernels
+// so the test does not validate the implementation against itself.
+func refAbs8(d byte) int {
+	if d < 128 {
+		return int(d)
+	}
+
+	return 256 - int(d)
 }

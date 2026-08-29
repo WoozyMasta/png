@@ -8,15 +8,6 @@ import "testing"
 const rowLen = 640 * 4
 
 // makeRow returns deterministic RGBA row data for SIMD benchmarks.
-func makeRow(seed byte) []byte {
-	b := make([]byte, rowLen)
-	for i := range b {
-		b[i] = byte(i)*31 + seed
-	}
-
-	return b
-}
-
 // BenchmarkAddInto measures addition throughput for a 640-pixel RGBA row.
 func BenchmarkAddInto(b *testing.B) {
 	dst := makeRow(1)
@@ -83,4 +74,14 @@ func BenchmarkCompactRGBAToRGB(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		CompactRGBAToRGB(dst, src, px)
 	}
+}
+
+// makeRow returns deterministic RGBA row data for SIMD benchmarks.
+func makeRow(seed byte) []byte {
+	b := make([]byte, rowLen)
+	for i := range b {
+		b[i] = byte(i)*31 + seed
+	}
+
+	return b
 }

@@ -17,6 +17,19 @@ import (
 	"github.com/woozymasta/png/internal/simd"
 )
 
+const (
+	// DefaultCompression uses the default compression algorithm (medium speed, medium output).
+	DefaultCompression CompressionLevel = 0
+	// NoCompression uses no compression (fastest encode, largest output).
+	NoCompression CompressionLevel = -1
+	// BestSpeed uses the fastest compression algorithm (fastest encode, largest output).
+	BestSpeed CompressionLevel = -2
+	// BestCompression uses the best compression algorithm (slowest encode, smallest output).
+	BestCompression CompressionLevel = -3
+	// HuffmanOnly uses only Huffman encoding (no LZ); fastest encode, larger output.
+	HuffmanOnly CompressionLevel = -4
+)
+
 // Encoder configures encoding PNG images.
 //
 // It is a drop-in replacement for the standard library's [image/png.Encoder]:
@@ -76,50 +89,21 @@ type encoder struct {
 // Use the named constants or a numeric zlib level 1-9 (1=fast, 9=best).
 type CompressionLevel int
 
-const (
-	// DefaultCompression uses the default compression algorithm (medium speed, medium output).
-	DefaultCompression CompressionLevel = 0
-	// NoCompression uses no compression (fastest encode, largest output).
-	NoCompression CompressionLevel = -1
-	// BestSpeed uses the fastest compression algorithm (fastest encode, largest output).
-	BestSpeed CompressionLevel = -2
-	// BestCompression uses the best compression algorithm (slowest encode, smallest output).
-	BestCompression CompressionLevel = -3
-	// HuffmanOnly uses only Huffman encoding (no LZ); fastest encode, larger output.
-	HuffmanOnly CompressionLevel = -4
-)
-
 // opaquer is implemented by images that can report whether all pixels are opaque.
 type opaquer interface {
 	Opaque() bool
 }
 
-// opaque reports whether every pixel in m has full opacity.
-func opaque(m image.Image) bool {
-	if o, ok := m.(opaquer); ok {
-		return o.Opaque()
+// Write emits b as an IDAT chunk and returns any encoding error.
+// It is called by writeIDATs through a [bufio.Writer], not directly by callers.
+func (e *encoder) Write(b []byte) (int, error) {
+	e.writeChunk(b, "IDAT")
+
+	if e.err != nil {
+		return 0, e.err
 	}
 
-	b := m.Bounds()
-	for y := b.Min.Y; y < b.Max.Y; y++ {
-		for x := b.Min.X; x < b.Max.X; x++ {
-			_, _, _, a := m.At(x, y).RGBA()
-			if a != 0xffff {
-				return false
-			}
-		}
-	}
-
-	return true
-}
-
-// abs8 returns the magnitude of d interpreted as a signed 8-bit difference.
-func abs8(d uint8) int {
-	if d < 128 {
-		return int(d)
-	}
-
-	return 256 - int(d)
+	return len(b), nil
 }
 
 // writeChunk writes a PNG chunk, including its length, name, data, and CRC.
@@ -243,123 +227,6 @@ func (e *encoder) writePLTEAndTRNS(p color.Palette) {
 	if last != -1 {
 		e.writeChunk(e.tmp[3*256:3*256+1+last], "tRNS")
 	}
-}
-
-// Write emits b as an IDAT chunk and returns any encoding error.
-// It is called by writeIDATs through a [bufio.Writer], not directly by callers.
-func (e *encoder) Write(b []byte) (int, error) {
-	e.writeChunk(b, "IDAT")
-
-	if e.err != nil {
-		return 0, e.err
-	}
-
-	return len(b), nil
-}
-
-// filter selects and applies the PNG filter with the lowest byte-difference score.
-// It returns the filter index and the corresponding filtered row in cr.
-func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
-	// We try all five filter types, and pick the one that minimizes the sum of absolute differences.
-	// This is the same heuristic that libpng uses, although the filters are attempted in order of
-	// estimated most likely to be minimal (ftUp, ftPaeth, ftNone, ftSub, ftAverage),
-	// rather than in their enumeration order (ftNone, ftSub, ftUp, ftAverage, ftPaeth).
-	cdat0 := cr[0][1:]
-	cdat1 := cr[1][1:]
-	cdat2 := cr[2][1:]
-	cdat3 := cr[3][1:]
-	cdat4 := cr[4][1:]
-	pdat := pr[1:]
-	n := len(cdat0)
-
-	// The up filter is the unconditional baseline:
-	// unlike the other candidates it has no early-out,
-	// so it always scans the whole row and dominates filter()'s cost.
-	// The SIMD kernel writes cdat2[i] = cdat0[i] - pdat[i]
-	// and returns the abs8 sum in a single pass.
-	best := simd.SubAndSumAbs(cdat2, cdat0, pdat)
-	filter := ftUp
-
-	// The Paeth filter.
-	sum := 0
-
-	for i := range bpp {
-		cdat4[i] = cdat0[i] - pdat[i]
-		sum += abs8(cdat4[i])
-	}
-
-	for i := bpp; i < n; i++ {
-		cdat4[i] = cdat0[i] - paeth(cdat0[i-bpp], pdat[i], pdat[i-bpp])
-		sum += abs8(cdat4[i])
-
-		if sum >= best {
-			break
-		}
-	}
-
-	if sum < best {
-		best = sum
-		filter = ftPaeth
-	}
-
-	// The none filter.
-	sum = 0
-	for i := range n {
-		sum += abs8(cdat0[i])
-		if sum >= best {
-			break
-		}
-	}
-
-	if sum < best {
-		best = sum
-		filter = ftNone
-	}
-
-	// The sub filter.
-	sum = 0
-
-	for i := range bpp {
-		cdat1[i] = cdat0[i]
-		sum += abs8(cdat1[i])
-	}
-
-	for i := bpp; i < n; i++ {
-		cdat1[i] = cdat0[i] - cdat0[i-bpp]
-		sum += abs8(cdat1[i])
-
-		if sum >= best {
-			break
-		}
-	}
-
-	if sum < best {
-		best = sum
-		filter = ftSub
-	}
-
-	// The average filter.
-	sum = 0
-
-	for i := range bpp {
-		cdat3[i] = cdat0[i] - pdat[i]/2
-		sum += abs8(cdat3[i])
-	}
-
-	for i := bpp; i < n; i++ {
-		cdat3[i] = cdat0[i] - uint8((int(cdat0[i-bpp])+int(pdat[i]))/2)
-		sum += abs8(cdat3[i])
-
-		if sum >= best {
-			break
-		}
-	}
-
-	if sum < best {
-		filter = ftAverage
-	}
-
-	return filter
 }
 
 // writeImage converts, filters, and compresses image rows into w.
@@ -714,6 +581,160 @@ func (e *encoder) writeIDATs() {
 	e.err = e.bw.Flush()
 }
 
+// writeIEND writes the final IEND chunk.
+func (e *encoder) writeIEND() { e.writeChunk(nil, "IEND") }
+
+// Encode writes the Image m to w in PNG format.
+// Any Image may be encoded, but images that are not [image.NRGBA] might be encoded lossily.
+func Encode(w io.Writer, m image.Image) error {
+	var e Encoder
+
+	return e.Encode(w, m)
+}
+
+// Encode writes the Image m to w in PNG format.
+func (enc *Encoder) Encode(w io.Writer, m image.Image) error {
+	return encode(w, m, enc.CompressionLevel, enc.BufferPool, 0)
+}
+
+// Encode writes the Image m to w in PNG format.
+func (enc *AdvancedEncoder) Encode(w io.Writer, m image.Image) error {
+	return encode(w, m, enc.CompressionLevel, enc.BufferPool, enc.BufferSize)
+}
+
+// opaque reports whether every pixel in m has full opacity.
+func opaque(m image.Image) bool {
+	if o, ok := m.(opaquer); ok {
+		return o.Opaque()
+	}
+
+	b := m.Bounds()
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			_, _, _, a := m.At(x, y).RGBA()
+			if a != 0xffff {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// abs8 returns the magnitude of d interpreted as a signed 8-bit difference.
+func abs8(d uint8) int {
+	if d < 128 {
+		return int(d)
+	}
+
+	return 256 - int(d)
+}
+
+// filter selects and applies the PNG filter with the lowest byte-difference score.
+// It returns the filter index and the corresponding filtered row in cr.
+func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
+	// We try all five filter types, and pick the one that minimizes the sum of absolute differences.
+	// This is the same heuristic that libpng uses, although the filters are attempted in order of
+	// estimated most likely to be minimal (ftUp, ftPaeth, ftNone, ftSub, ftAverage),
+	// rather than in their enumeration order (ftNone, ftSub, ftUp, ftAverage, ftPaeth).
+	cdat0 := cr[0][1:]
+	cdat1 := cr[1][1:]
+	cdat2 := cr[2][1:]
+	cdat3 := cr[3][1:]
+	cdat4 := cr[4][1:]
+	pdat := pr[1:]
+	n := len(cdat0)
+
+	// The up filter is the unconditional baseline:
+	// unlike the other candidates it has no early-out,
+	// so it always scans the whole row and dominates filter()'s cost.
+	// The SIMD kernel writes cdat2[i] = cdat0[i] - pdat[i]
+	// and returns the abs8 sum in a single pass.
+	best := simd.SubAndSumAbs(cdat2, cdat0, pdat)
+	filter := ftUp
+
+	// The Paeth filter.
+	sum := 0
+
+	for i := range bpp {
+		cdat4[i] = cdat0[i] - pdat[i]
+		sum += abs8(cdat4[i])
+	}
+
+	for i := bpp; i < n; i++ {
+		cdat4[i] = cdat0[i] - paeth(cdat0[i-bpp], pdat[i], pdat[i-bpp])
+		sum += abs8(cdat4[i])
+
+		if sum >= best {
+			break
+		}
+	}
+
+	if sum < best {
+		best = sum
+		filter = ftPaeth
+	}
+
+	// The none filter.
+	sum = 0
+	for i := range n {
+		sum += abs8(cdat0[i])
+		if sum >= best {
+			break
+		}
+	}
+
+	if sum < best {
+		best = sum
+		filter = ftNone
+	}
+
+	// The sub filter.
+	sum = 0
+
+	for i := range bpp {
+		cdat1[i] = cdat0[i]
+		sum += abs8(cdat1[i])
+	}
+
+	for i := bpp; i < n; i++ {
+		cdat1[i] = cdat0[i] - cdat0[i-bpp]
+		sum += abs8(cdat1[i])
+
+		if sum >= best {
+			break
+		}
+	}
+
+	if sum < best {
+		best = sum
+		filter = ftSub
+	}
+
+	// The average filter.
+	sum = 0
+
+	for i := range bpp {
+		cdat3[i] = cdat0[i] - pdat[i]/2
+		sum += abs8(cdat3[i])
+	}
+
+	for i := bpp; i < n; i++ {
+		cdat3[i] = cdat0[i] - uint8((int(cdat0[i-bpp])+int(pdat[i]))/2)
+		sum += abs8(cdat3[i])
+
+		if sum >= best {
+			break
+		}
+	}
+
+	if sum < best {
+		filter = ftAverage
+	}
+
+	return filter
+}
+
 // levelToZlib maps a CompressionLevel to its zlib equivalent.
 // Zero and invalid values use zlib's default compression level.
 func levelToZlib(l CompressionLevel) int {
@@ -740,27 +761,6 @@ func levelToZlib(l CompressionLevel) int {
 
 		return zlib.DefaultCompression
 	}
-}
-
-// writeIEND writes the final IEND chunk.
-func (e *encoder) writeIEND() { e.writeChunk(nil, "IEND") }
-
-// Encode writes the Image m to w in PNG format.
-// Any Image may be encoded, but images that are not [image.NRGBA] might be encoded lossily.
-func Encode(w io.Writer, m image.Image) error {
-	var e Encoder
-
-	return e.Encode(w, m)
-}
-
-// Encode writes the Image m to w in PNG format.
-func (enc *Encoder) Encode(w io.Writer, m image.Image) error {
-	return encode(w, m, enc.CompressionLevel, enc.BufferPool, 0)
-}
-
-// Encode writes the Image m to w in PNG format.
-func (enc *AdvancedEncoder) Encode(w io.Writer, m image.Image) error {
-	return encode(w, m, enc.CompressionLevel, enc.BufferPool, enc.BufferSize)
 }
 
 // encode is the shared implementation behind Encoder.Encode and

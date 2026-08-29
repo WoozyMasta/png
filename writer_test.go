@@ -16,62 +16,9 @@ import (
 	"testing"
 )
 
-// diff reports whether two images differ in dimensions or pixel colors.
-func diff(m0, m1 image.Image) error {
-	b0, b1 := m0.Bounds(), m1.Bounds()
-	if !b0.Size().Eq(b1.Size()) {
-		return fmt.Errorf("dimensions differ: %v vs %v", b0, b1)
-	}
-
-	dx := b1.Min.X - b0.Min.X
-	dy := b1.Min.Y - b0.Min.Y
-
-	for y := b0.Min.Y; y < b0.Max.Y; y++ {
-		for x := b0.Min.X; x < b0.Max.X; x++ {
-			c0 := m0.At(x, y)
-			c1 := m1.At(x+dx, y+dy)
-			r0, g0, b0, a0 := c0.RGBA()
-			r1, g1, b1, a1 := c1.RGBA()
-
-			if r0 != r1 || g0 != g1 || b0 != b1 || a0 != a1 {
-				return fmt.Errorf("colors differ at (%d, %d): %T%v vs %T%v", x, y, c0, c0, c1, c1)
-			}
-		}
-	}
-
-	return nil
-}
-
-// encodeDecode returns m after encoding it to PNG and decoding it again.
-func encodeDecode(m image.Image) (image.Image, error) {
-	var b bytes.Buffer
-
-	err := Encode(&b, m)
-	if err != nil {
-		return nil, err
-	}
-
-	return Decode(&b)
-}
-
-// convertToNRGBA renders m into a canonical NRGBA image.
-func convertToNRGBA(m image.Image) *image.NRGBA {
-	b := m.Bounds()
-	ret := image.NewNRGBA(b)
-	draw.Draw(ret, b, m, b.Min, draw.Src)
-
-	return ret
-}
-
-// toNRGBA64 renders m into a canonical *image.NRGBA64,
-// so two images can be compared exactly - including RGB behind a zero alpha
-// and across differing concrete types - by their Pix slices.
-func toNRGBA64(m image.Image) *image.NRGBA64 {
-	b := m.Bounds()
-	ret := image.NewNRGBA64(b)
-	draw.Draw(ret, b, m, b.Min, draw.Src)
-
-	return ret
+// pool retains an encoder buffer for reuse in writer tests and benchmarks.
+type pool struct {
+	b *EncoderBuffer
 }
 
 // TestWriter checks PNG Suite images after an encode-and-decode round trip.
@@ -395,11 +342,6 @@ func BenchmarkEncodeGray(b *testing.B) {
 	}
 }
 
-// pool retains an encoder buffer for reuse in writer tests and benchmarks.
-type pool struct {
-	b *EncoderBuffer
-}
-
 // Get returns the encoder buffer retained from the previous encode.
 func (p *pool) Get() *EncoderBuffer {
 	return p.b
@@ -408,24 +350,6 @@ func (p *pool) Get() *EncoderBuffer {
 // Put retains b for reuse by the next encode.
 func (p *pool) Put(b *EncoderBuffer) {
 	p.b = b
-}
-
-// maxIDATLen returns the largest IDAT chunk length in a PNG byte stream.
-func maxIDATLen(data []byte) uint32 {
-	const chunkFieldsLength = 12 // length + name + crc
-
-	var max uint32
-
-	for i := len(pngHeader); i < len(data)-chunkFieldsLength; {
-		length := binary.BigEndian.Uint32(data[i : i+4])
-		if string(data[i+4:i+8]) == "IDAT" && length > max {
-			max = length
-		}
-
-		i += chunkFieldsLength + int(length)
-	}
-
-	return max
 }
 
 // TestEncoderIsDropIn locks the drop-in guarantee:
@@ -707,4 +631,80 @@ func BenchmarkEncodeNRGBA64(b *testing.B) {
 	for i := 0; i < b.N; i++ {
 		Encode(io.Discard, img)
 	}
+}
+
+// diff reports whether two images differ in dimensions or pixel colors.
+func diff(m0, m1 image.Image) error {
+	b0, b1 := m0.Bounds(), m1.Bounds()
+	if !b0.Size().Eq(b1.Size()) {
+		return fmt.Errorf("dimensions differ: %v vs %v", b0, b1)
+	}
+
+	dx := b1.Min.X - b0.Min.X
+	dy := b1.Min.Y - b0.Min.Y
+
+	for y := b0.Min.Y; y < b0.Max.Y; y++ {
+		for x := b0.Min.X; x < b0.Max.X; x++ {
+			c0 := m0.At(x, y)
+			c1 := m1.At(x+dx, y+dy)
+			r0, g0, b0, a0 := c0.RGBA()
+			r1, g1, b1, a1 := c1.RGBA()
+
+			if r0 != r1 || g0 != g1 || b0 != b1 || a0 != a1 {
+				return fmt.Errorf("colors differ at (%d, %d): %T%v vs %T%v", x, y, c0, c0, c1, c1)
+			}
+		}
+	}
+
+	return nil
+}
+
+// encodeDecode returns m after encoding it to PNG and decoding it again.
+func encodeDecode(m image.Image) (image.Image, error) {
+	var b bytes.Buffer
+
+	err := Encode(&b, m)
+	if err != nil {
+		return nil, err
+	}
+
+	return Decode(&b)
+}
+
+// convertToNRGBA renders m into a canonical NRGBA image.
+func convertToNRGBA(m image.Image) *image.NRGBA {
+	b := m.Bounds()
+	ret := image.NewNRGBA(b)
+	draw.Draw(ret, b, m, b.Min, draw.Src)
+
+	return ret
+}
+
+// toNRGBA64 renders m into a canonical *image.NRGBA64,
+// so two images can be compared exactly - including RGB behind a zero alpha
+// and across differing concrete types - by their Pix slices.
+func toNRGBA64(m image.Image) *image.NRGBA64 {
+	b := m.Bounds()
+	ret := image.NewNRGBA64(b)
+	draw.Draw(ret, b, m, b.Min, draw.Src)
+
+	return ret
+}
+
+// maxIDATLen returns the largest IDAT chunk length in a PNG byte stream.
+func maxIDATLen(data []byte) uint32 {
+	const chunkFieldsLength = 12 // length + name + crc
+
+	var max uint32
+
+	for i := len(pngHeader); i < len(data)-chunkFieldsLength; {
+		length := binary.BigEndian.Uint32(data[i : i+4])
+		if string(data[i+4:i+8]) == "IDAT" && length > max {
+			max = length
+		}
+
+		i += chunkFieldsLength + int(length)
+	}
+
+	return max
 }
