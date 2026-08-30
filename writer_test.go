@@ -338,7 +338,9 @@ func BenchmarkEncodeGray(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -433,7 +435,9 @@ func BenchmarkEncodeGrayWithBufferPool(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		e.Encode(io.Discard, img)
+		if err := e.Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -457,7 +461,9 @@ func BenchmarkEncodeNRGBOpaque(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -473,7 +479,9 @@ func BenchmarkEncodeNRGBA(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -489,7 +497,9 @@ func BenchmarkEncodePaletted(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -513,7 +523,9 @@ func BenchmarkEncodeRGBOpaque(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -548,7 +560,9 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -569,7 +583,9 @@ func BenchmarkEncodeGray16(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -599,7 +615,9 @@ func BenchmarkEncodeRGBA64(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 
@@ -629,7 +647,9 @@ func BenchmarkEncodeNRGBA64(b *testing.B) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Encode(io.Discard, img)
+		if err := Encode(io.Discard, img); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 

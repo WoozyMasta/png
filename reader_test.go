@@ -166,10 +166,17 @@ func TestReader(t *testing.T) {
 
 		piper, pipew := io.Pipe()
 		pb := bufio.NewScanner(piper)
+		sngDone := make(chan error, 1)
 
-		go sng(pipew, fn, img)
+		go func() {
+			sngDone <- sng(pipew, fn, img)
+		}()
 
-		defer piper.Close()
+		defer func() {
+			if err := piper.Close(); err != nil {
+				t.Errorf("close SNG reader for %s: %v", fn, err)
+			}
+		}()
 
 		// Read the .sng file.
 		sf, err := os.Open("testdata/pngsuite/" + fn + ".sng")
@@ -178,7 +185,11 @@ func TestReader(t *testing.T) {
 
 			continue
 		}
-		defer sf.Close()
+		defer func() {
+			if err := sf.Close(); err != nil {
+				t.Errorf("close SNG fixture for %s: %v", fn, err)
+			}
+		}()
 
 		sb := bufio.NewScanner(sf)
 
@@ -221,12 +232,19 @@ func TestReader(t *testing.T) {
 			}
 		}
 
+		for pb.Scan() {
+		}
+
 		if pb.Err() != nil {
 			t.Error(fn, pb.Err())
 		}
 
 		if sb.Err() != nil {
 			t.Error(fn, sb.Err())
+		}
+
+		if err := <-sngDone; err != nil {
+			t.Errorf("format %s as SNG: %v", fn, err)
 		}
 	}
 }
@@ -260,7 +278,11 @@ func TestPalettedDecodeConfig(t *testing.T) {
 
 			continue
 		}
-		defer f.Close()
+		defer func() {
+			if err := f.Close(); err != nil {
+				t.Errorf("close %s: %v", fn, err)
+			}
+		}()
 
 		cfg, err := DecodeConfig(f)
 		if err != nil {
@@ -924,14 +946,38 @@ func readPNG(filename string) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
 
-	return Decode(f)
+	img, decodeErr := Decode(f)
+	closeErr := f.Close()
+	if decodeErr != nil {
+		return nil, decodeErr
+	}
+	if closeErr != nil {
+		return nil, closeErr
+	}
+
+	return img, nil
 }
 
 // An approximation of the sng command-line tool.
-func sng(w io.WriteCloser, filename string, png image.Image) {
-	defer w.Close()
+func sng(w io.WriteCloser, filename string, png image.Image) (returnErr error) {
+	defer func() {
+		if closeErr := w.Close(); closeErr != nil && returnErr == nil {
+			returnErr = closeErr
+		}
+	}()
+
+	var writeErr error
+	writeString := func(s string) {
+		if writeErr == nil {
+			_, writeErr = io.WriteString(w, s)
+		}
+	}
+	writef := func(format string, args ...any) {
+		if writeErr == nil {
+			_, writeErr = fmt.Fprintf(w, format, args...)
+		}
+	}
 
 	bounds := png.Bounds()
 	cm := png.ColorModel()
@@ -969,39 +1015,39 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 	}
 
 	// Write the filename and IHDR.
-	io.WriteString(w, "#SNG: from "+filename+".png\nIHDR {\n")
-	fmt.Fprintf(w, "    width: %d; height: %d; bitdepth: %d;\n", bounds.Dx(), bounds.Dy(), bitdepth)
+	writeString("#SNG: from " + filename + ".png\nIHDR {\n")
+	writef("    width: %d; height: %d; bitdepth: %d;\n", bounds.Dx(), bounds.Dy(), bitdepth)
 
 	if s, ok := fakeIHDRUsings[filename]; ok {
-		io.WriteString(w, s)
+		writeString(s)
 	} else {
 		switch {
 		case cm == color.RGBAModel, cm == color.RGBA64Model:
-			io.WriteString(w, "    using color;\n")
+			writeString("    using color;\n")
 
 		case cm == color.NRGBAModel, cm == color.NRGBA64Model:
-			io.WriteString(w, "    using color alpha;\n")
+			writeString("    using color alpha;\n")
 
 		case cm == color.GrayModel, cm == color.Gray16Model:
-			io.WriteString(w, "    using grayscale;\n")
+			writeString("    using grayscale;\n")
 
 		case cpm != nil:
-			io.WriteString(w, "    using color palette;\n")
+			writeString("    using color palette;\n")
 
 		default:
-			io.WriteString(w, "unknown PNG decoder color model\n")
+			writeString("unknown PNG decoder color model\n")
 		}
 	}
 
-	io.WriteString(w, "}\n")
+	writeString("}\n")
 
 	// We fake a gAMA chunk. The test files have a gAMA chunk but the go PNG
 	// parser ignores it (the PNG spec section 11.3 says "Ancillary chunks may
 	// be ignored by a decoder").
 	if s, ok := fakegAMAs[filename]; ok {
-		io.WriteString(w, s)
+		writeString(s)
 	} else {
-		io.WriteString(w, "gAMA {1.0000}\n")
+		writeString("gAMA {1.0000}\n")
 	}
 
 	// Write the PLTE and tRNS (if applicable).
@@ -1010,7 +1056,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 	if cpm != nil {
 		lastAlpha := -1
 
-		io.WriteString(w, "PLTE {\n")
+		writeString("PLTE {\n")
 
 		for i, c := range cpm {
 			var r, g, b, a uint8
@@ -1030,29 +1076,29 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 				lastAlpha = i
 			}
 
-			fmt.Fprintf(w, "    (%3d,%3d,%3d)     # rgb = (0x%02x,0x%02x,0x%02x)\n", r, g, b, r, g, b)
+			writef("    (%3d,%3d,%3d)     # rgb = (0x%02x,0x%02x,0x%02x)\n", r, g, b, r, g, b)
 		}
 
-		io.WriteString(w, "}\n")
+		writeString("}\n")
 
 		if s, ok := fakebKGDs[filename]; ok {
-			io.WriteString(w, s)
+			writeString(s)
 		}
 
 		if lastAlpha != -1 {
-			io.WriteString(w, "tRNS {\n")
+			writeString("tRNS {\n")
 
 			for i := 0; i <= lastAlpha; i++ {
 				_, _, _, a := cpm[i].RGBA()
 				a >>= 8
-				fmt.Fprintf(w, " %d", a)
+				writef(" %d", a)
 			}
 
-			io.WriteString(w, "}\n")
+			writeString("}\n")
 		}
 	} else if strings.HasPrefix(filename, "ft") {
 		if s, ok := fakebKGDs[filename]; ok {
-			io.WriteString(w, s)
+			writeString(s)
 		}
 
 		// We fake a tRNS chunk. The test files' grayscale
@@ -1062,69 +1108,69 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 			if c.A == 0 {
 				useTransparent = true
 
-				io.WriteString(w, "tRNS {\n")
+				writeString("tRNS {\n")
 
 				switch filename {
 				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
 					// The standard image package doesn't have a "gray with alpha" type.
 					// Instead, we use an image.NRGBA.
-					fmt.Fprintf(w, "    gray: %d;\n", c.R)
+					writef("    gray: %d;\n", c.R)
 
 				default:
-					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
+					writef("    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
 				}
 
-				io.WriteString(w, "}\n")
+				writeString("}\n")
 			}
 
 		case color.NRGBA64:
 			if c.A == 0 {
 				useTransparent = true
 
-				io.WriteString(w, "tRNS {\n")
+				writeString("tRNS {\n")
 
 				switch filename {
 				case "ftbwn0g16":
 					// The standard image package doesn't have a "gray16 with alpha" type.
 					// Instead, we use an image.NRGBA64.
-					fmt.Fprintf(w, "    gray: %d;\n", c.R)
+					writef("    gray: %d;\n", c.R)
 
 				default:
-					fmt.Fprintf(w, "    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
+					writef("    red: %d; green: %d; blue: %d;\n", c.R, c.G, c.B)
 				}
 
-				io.WriteString(w, "}\n")
+				writeString("}\n")
 			}
 		}
 	}
 
 	// Write the IMAGE.
-	io.WriteString(w, "IMAGE {\n    pixels hex\n")
+	writeString("IMAGE {\n    pixels hex\n")
 
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		switch {
 		case cm == color.GrayModel:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				gray := png.At(x, y).(color.Gray)
-				fmt.Fprintf(w, "%02x", gray.Y)
+				writef("%02x", gray.Y)
 			}
 
 		case cm == color.Gray16Model:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				gray16 := png.At(x, y).(color.Gray16)
-				fmt.Fprintf(w, "%04x ", gray16.Y)
+				writef("%04x ", gray16.Y)
 			}
 
 		case cm == color.RGBAModel:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				rgba := png.At(x, y).(color.RGBA)
-				fmt.Fprintf(w, "%02x%02x%02x ", rgba.R, rgba.G, rgba.B)
+				writef("%02x%02x%02x ", rgba.R, rgba.G, rgba.B)
 			}
 
 		case cm == color.RGBA64Model:
 			for x := bounds.Min.X; x < bounds.Max.X; x++ {
 				rgba64 := png.At(x, y).(color.RGBA64)
-				fmt.Fprintf(w, "%04x%04x%04x ", rgba64.R, rgba64.G, rgba64.B)
+				writef("%04x%04x%04x ", rgba64.R, rgba64.G, rgba64.B)
 			}
 
 		case cm == color.NRGBAModel:
@@ -1133,13 +1179,13 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 
 				switch filename {
 				case "ftbbn0g01", "ftbbn0g02", "ftbbn0g04":
-					fmt.Fprintf(w, "%02x", nrgba.R)
+					writef("%02x", nrgba.R)
 
 				default:
 					if useTransparent {
-						fmt.Fprintf(w, "%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B)
+						writef("%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B)
 					} else {
-						fmt.Fprintf(w, "%02x%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B, nrgba.A)
+						writef("%02x%02x%02x%02x ", nrgba.R, nrgba.G, nrgba.B, nrgba.A)
 					}
 				}
 			}
@@ -1150,13 +1196,13 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 
 				switch filename {
 				case "ftbwn0g16":
-					fmt.Fprintf(w, "%04x ", nrgba64.R)
+					writef("%04x ", nrgba64.R)
 
 				default:
 					if useTransparent {
-						fmt.Fprintf(w, "%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B)
+						writef("%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B)
 					} else {
-						fmt.Fprintf(w, "%04x%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B, nrgba64.A)
+						writef("%04x%04x%04x%04x ", nrgba64.R, nrgba64.G, nrgba64.B, nrgba64.A)
 					}
 				}
 			}
@@ -1169,7 +1215,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 				c++
 
 				if c == 8/bitdepth {
-					fmt.Fprintf(w, "%02x", b)
+					writef("%02x", b)
 
 					b = 0
 					c = 0
@@ -1182,14 +1228,15 @@ func sng(w io.WriteCloser, filename string, png image.Image) {
 					c++
 				}
 
-				fmt.Fprintf(w, "%02x", b)
+				writef("%02x", b)
 			}
 		}
 
-		io.WriteString(w, "\n")
+		writeString("\n")
 	}
 
-	io.WriteString(w, "}\n")
+	writeString("}\n")
+	return writeErr
 }
 
 // pngChunk assembles a single PNG chunk (length, type, data, CRC).
@@ -1261,7 +1308,9 @@ func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
 	b.ResetTimer()
 
 	for i := 0; i < b.N; i++ {
-		Decode(bytes.NewReader(data))
+		if _, err := Decode(bytes.NewReader(data)); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
 

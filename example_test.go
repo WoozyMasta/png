@@ -71,7 +71,10 @@ func ExampleEncode() {
 	}
 
 	if err := png.Encode(f, img); err != nil {
-		f.Close()
+		if closeErr := f.Close(); closeErr != nil {
+			log.Printf("close image.png: %v", closeErr)
+		}
+
 		log.Fatal(err)
 	}
 
