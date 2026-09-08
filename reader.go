@@ -186,17 +186,27 @@ func (d *decoder) Read(p []byte) (int, error) {
 		}
 
 		d.crc.Reset()
-		d.crc.Write(d.tmp[4:8])
+		if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
+			return 0, err
+		}
 	}
 
 	if int(d.idatLength) < 0 {
 		return 0, UnsupportedError("IDAT chunk length overflow")
 	}
 
-	n, err := d.r.Read(p[:min(len(p), int(d.idatLength))])
-	d.crc.Write(p[:n])
+	readLength := min(len(p), int(d.idatLength))
+	n, err := d.r.Read(p[:readLength])
+	n32, ok := uint32FromInt(n)
+	if !ok || n > readLength || n32 > d.idatLength {
+		return 0, FormatError("invalid IDAT read count")
+	}
 
-	d.idatLength -= uint32(n)
+	if _, crcErr := d.crc.Write(p[:n]); crcErr != nil {
+		return n, crcErr
+	}
+
+	d.idatLength -= n32
 
 	return n, err
 }
@@ -211,7 +221,9 @@ func (d *decoder) parseIHDR(length uint32) error {
 		return err
 	}
 
-	d.crc.Write(d.tmp[:13])
+	if _, err := d.crc.Write(d.tmp[:13]); err != nil {
+		return err
+	}
 
 	if d.tmp[10] != 0 {
 		return UnsupportedError("compression method")
@@ -227,12 +239,14 @@ func (d *decoder) parseIHDR(length uint32) error {
 
 	d.interlace = int(d.tmp[12])
 
-	w := int32(binary.BigEndian.Uint32(d.tmp[0:4]))
-	h := int32(binary.BigEndian.Uint32(d.tmp[4:8]))
+	w32 := binary.BigEndian.Uint32(d.tmp[0:4])
+	h32 := binary.BigEndian.Uint32(d.tmp[4:8])
 
-	if w <= 0 || h <= 0 {
+	if w32 == 0 || h32 == 0 || w32 > 1<<31-1 || h32 > 1<<31-1 {
 		return FormatError("non-positive dimension")
 	}
+
+	w, h := int32(w32), int32(h32)
 
 	nPixels64 := int64(w) * int64(h)
 	nPixels := int(nPixels64)
@@ -332,7 +346,9 @@ func (d *decoder) parsePLTE(length uint32) error {
 		return err
 	}
 
-	d.crc.Write(d.tmp[:n])
+	if _, err := d.crc.Write(d.tmp[:n]); err != nil {
+		return err
+	}
 
 	switch d.cb {
 	case cbP1, cbP2, cbP4, cbP8:
@@ -377,7 +393,9 @@ func (d *decoder) parsetRNS(length uint32) error {
 			return err
 		}
 
-		d.crc.Write(d.tmp[:n])
+		if _, err := d.crc.Write(d.tmp[:n]); err != nil {
+			return err
+		}
 
 		copy(d.transparent[:], d.tmp[:length])
 
@@ -404,7 +422,9 @@ func (d *decoder) parsetRNS(length uint32) error {
 			return err
 		}
 
-		d.crc.Write(d.tmp[:n])
+		if _, err := d.crc.Write(d.tmp[:n]); err != nil {
+			return err
+		}
 
 		copy(d.transparent[:], d.tmp[:length])
 
@@ -420,7 +440,9 @@ func (d *decoder) parsetRNS(length uint32) error {
 			return err
 		}
 
-		d.crc.Write(d.tmp[:n])
+		if _, err := d.crc.Write(d.tmp[:n]); err != nil {
+			return err
+		}
 
 		if len(d.palette) < n {
 			d.palette = d.palette[:n]
@@ -681,7 +703,7 @@ func (d *decoder) readImagePass(r io.Reader, pass int, allocateOnly bool) (image
 			}
 
 			for i := bytesPerPixel; i < len(cdat); i++ {
-				cdat[i] += uint8((int(cdat[i-bytesPerPixel]) + int(pdat[i])) / 2)
+				cdat[i] += average8(cdat[i-bytesPerPixel], pdat[i])
 			}
 
 		case ftPaeth:
@@ -1154,7 +1176,9 @@ func (d *decoder) parseChunk(configOnly bool) error {
 
 	length := binary.BigEndian.Uint32(d.tmp[:4])
 	d.crc.Reset()
-	d.crc.Write(d.tmp[4:8])
+	if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
+		return err
+	}
 
 	// Read the chunk data.
 	switch string(d.tmp[4:8]) {
@@ -1231,14 +1255,17 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	var ignored [4096]byte
 
 	for length > 0 {
-		n, err := io.ReadFull(d.r, ignored[:min(len(ignored), int(length))])
+		readLength := min(length, uint32(len(ignored)))
+		_, err := io.ReadFull(d.r, ignored[:readLength])
 		if err != nil {
 			return err
 		}
 
-		d.crc.Write(ignored[:n])
+		if _, err := d.crc.Write(ignored[:readLength]); err != nil {
+			return err
+		}
 
-		length -= uint32(n)
+		length -= readLength
 	}
 
 	return d.verifyChecksum()

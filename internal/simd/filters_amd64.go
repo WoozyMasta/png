@@ -48,7 +48,7 @@ func SubAndSumAbs(dst, a, b []byte) int {
 		if d < 128 {
 			sum += uint64(d)
 		} else {
-			sum += uint64(256 - int(d))
+			sum += uint64(uint16(256) - uint16(d))
 		}
 	}
 

@@ -41,13 +41,14 @@ func TestPaethDecode(t *testing.T) {
 	cdat0 := make([]byte, 32)
 	cdat1 := make([]byte, 32)
 	cdat2 := make([]byte, 32)
+	//nolint:gosec // G404: deterministic test inputs are required.
 	r := rand.New(rand.NewSource(1))
 
 	for bytesPerPixel := 1; bytesPerPixel <= 8; bytesPerPixel++ {
 		for range 100 {
 			for j := range pdat0 {
-				pdat0[j] = uint8(r.Uint32())
-				cdat0[j] = uint8(r.Uint32())
+				pdat0[j] = byte(r.Uint32() & 0xff)
+				cdat0[j] = byte(r.Uint32() & 0xff)
 			}
 
 			copy(pdat1, pdat0)

@@ -1245,15 +1245,18 @@ func pngChunk(typ string, data []byte) []byte {
 
 	var buf [4]byte
 
-	binary.BigEndian.PutUint32(buf[:], uint32(len(data)))
+	length, ok := uint32FromInt(len(data))
+	if !ok {
+		panic("PNG chunk is too large")
+	}
+	binary.BigEndian.PutUint32(buf[:], length)
 
 	out = append(out, buf[:]...)
 	out = append(out, typ...)
 	out = append(out, data...)
-	crc := crc32.NewIEEE()
-	crc.Write([]byte(typ))
-	crc.Write(data)
-	binary.BigEndian.PutUint32(buf[:], crc.Sum32())
+	checksum := crc32.Update(0, crc32.IEEETable, []byte(typ))
+	checksum = crc32.Update(checksum, crc32.IEEETable, data)
+	binary.BigEndian.PutUint32(buf[:], checksum)
 
 	return append(out, buf[:]...)
 }
@@ -1264,8 +1267,16 @@ func makeGray8PNG(t *testing.T, width, height int, scanlines []byte) []byte {
 	t.Helper()
 
 	ihdr := make([]byte, 13)
-	binary.BigEndian.PutUint32(ihdr[0:4], uint32(width))
-	binary.BigEndian.PutUint32(ihdr[4:8], uint32(height))
+	width32, ok := uint32FromInt(width)
+	if !ok {
+		t.Fatalf("invalid image width %d", width)
+	}
+	height32, ok := uint32FromInt(height)
+	if !ok {
+		t.Fatalf("invalid image height %d", height)
+	}
+	binary.BigEndian.PutUint32(ihdr[0:4], width32)
+	binary.BigEndian.PutUint32(ihdr[4:8], height32)
 
 	ihdr[8] = 8 // bit depth
 	ihdr[9] = 0 // color type: grayscale

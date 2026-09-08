@@ -44,6 +44,11 @@ func paeth(a, b, c uint8) uint8 {
 	return c
 }
 
+// average8 returns the floor of the average of two byte values.
+func average8(a, b byte) byte {
+	return (a >> 1) + (b >> 1) + (a & b & 1)
+}
+
 // filterPaeth applies the Paeth filter to the cdat slice.
 // cdat is the current row's data, pdat is the previous row's data.
 func filterPaeth(cdat, pdat []byte, bytesPerPixel int) {

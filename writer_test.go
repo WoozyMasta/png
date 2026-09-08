@@ -124,7 +124,7 @@ func TestWriterPaletted(t *testing.T) {
 
 			for y := range height {
 				for x := range width {
-					m0.SetColorIndex(x, y, uint8(i%tc.plen))
+					m0.SetColorIndex(x, y, byte((i%tc.plen)&0xff))
 
 					i++
 				}
@@ -164,7 +164,7 @@ func TestWriterPaletted(t *testing.T) {
 						return
 					}
 
-					n, err := io.Copy(io.Discard, r)
+					n, err := io.Copy(io.Discard, io.LimitReader(r, int64(tc.datalen)+1))
 					if err != nil {
 						t.Errorf("got error while reading image data: %v", err)
 					}
@@ -377,7 +377,7 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 
 	for y := range 100 {
 		for x := range 100 {
-			m.Set(x, y, color.NRGBA{uint8(x * 3), uint8(y * 5), uint8(x ^ y), 0xff})
+			m.Set(x, y, color.NRGBA{uint8(x * 3), uint8(y * 5), byte((x ^ y) & 0xff), 0xff})
 		}
 	}
 
@@ -540,13 +540,13 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 			percent := (x + y) % 100
 			switch {
 			case percent < 10: // 10% of pixels are translucent (have alpha >0 and <255)
-				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), uint8(x * y), uint8(percent)})
+				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), byte((x * y) & 0xff), uint8(percent)})
 
 			case percent < 40: // 30% of pixels are transparent (have alpha == 0)
-				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), uint8(x * y), 0})
+				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), byte((x * y) & 0xff), 0})
 
 			default: // 60% of pixels are opaque (have alpha == 255)
-				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), uint8(x * y), 255})
+				img.Set(x, y, color.NRGBA{uint8(x), uint8(y), byte((x * y) & 0xff), 255})
 			}
 		}
 	}

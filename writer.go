@@ -112,8 +112,8 @@ func (e *encoder) writeChunk(b []byte, name string) {
 		return
 	}
 
-	n := uint32(len(b))
-	if int(n) != len(b) {
+	n, ok := uint32FromInt(len(b))
+	if !ok {
 		e.err = UnsupportedError(name + " chunk is too large: " + strconv.Itoa(len(b)))
 
 		return
@@ -147,8 +147,16 @@ func (e *encoder) writeChunk(b []byte, name string) {
 // writeIHDR writes the image header chunk from the encoder's image metadata.
 func (e *encoder) writeIHDR() {
 	b := e.m.Bounds()
-	binary.BigEndian.PutUint32(e.tmp[0:4], uint32(b.Dx()))
-	binary.BigEndian.PutUint32(e.tmp[4:8], uint32(b.Dy()))
+	width, okWidth := uint32FromInt(b.Dx())
+	height, okHeight := uint32FromInt(b.Dy())
+	if !okWidth || !okHeight || width == 0 || height == 0 || width > 1<<31-1 || height > 1<<31-1 {
+		e.err = UnsupportedError("image dimensions exceed PNG limits")
+
+		return
+	}
+
+	binary.BigEndian.PutUint32(e.tmp[0:4], width)
+	binary.BigEndian.PutUint32(e.tmp[4:8], height)
 
 	// Set bit depth and color type.
 	switch e.cb {
@@ -349,9 +357,9 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 			} else {
 				for x := b.Min.X; x < b.Max.X; x++ {
 					r, g, b, _ := m.At(x, y).RGBA()
-					cr0[i+0] = uint8(r >> 8)
-					cr0[i+1] = uint8(g >> 8)
-					cr0[i+2] = uint8(b >> 8)
+					cr0[i+0] = byte((r >> 8) & 0xff)
+					cr0[i+1] = byte((g >> 8) & 0xff)
+					cr0[i+2] = byte((b >> 8) & 0xff)
 					i += 3
 				}
 			}
@@ -431,9 +439,9 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 						const m = 0x101 * 0xffff
 
 						a := uint32(s[3]) * 0x101
-						d[0] = uint8((uint32(s[0]) * m / a) >> 8)
-						d[1] = uint8((uint32(s[1]) * m / a) >> 8)
-						d[2] = uint8((uint32(s[2]) * m / a) >> 8)
+						d[0] = byte(((uint32(s[0]) * m / a) >> 8) & 0xff)
+						d[1] = byte(((uint32(s[1]) * m / a) >> 8) & 0xff)
+						d[2] = byte(((uint32(s[2]) * m / a) >> 8) & 0xff)
 						d[3] = s[3]
 					}
 				}
@@ -457,8 +465,8 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 			} else {
 				for x := b.Min.X; x < b.Max.X; x++ {
 					c := color.Gray16Model.Convert(m.At(x, y)).(color.Gray16)
-					cr[0][i+0] = uint8(c.Y >> 8)
-					cr[0][i+1] = uint8(c.Y)
+					cr[0][i+0] = byte(c.Y >> 8)
+					cr[0][i+1] = byte(c.Y & 0xff)
 					i += 2
 				}
 			}
@@ -496,12 +504,12 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 			} else {
 				for x := b.Min.X; x < b.Max.X; x++ {
 					r, g, b, _ := m.At(x, y).RGBA()
-					cr[0][i+0] = uint8(r >> 8)
-					cr[0][i+1] = uint8(r)
-					cr[0][i+2] = uint8(g >> 8)
-					cr[0][i+3] = uint8(g)
-					cr[0][i+4] = uint8(b >> 8)
-					cr[0][i+5] = uint8(b)
+					cr[0][i+0] = byte((r >> 8) & 0xff)
+					cr[0][i+1] = byte(r & 0xff)
+					cr[0][i+2] = byte((g >> 8) & 0xff)
+					cr[0][i+3] = byte(g & 0xff)
+					cr[0][i+4] = byte((b >> 8) & 0xff)
+					cr[0][i+5] = byte(b & 0xff)
 					i += 6
 				}
 			}
@@ -516,14 +524,14 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 				// Convert from image.Image (which is alpha-premultiplied) to PNG's non-alpha-premultiplied.
 				for x := b.Min.X; x < b.Max.X; x++ {
 					c := color.NRGBA64Model.Convert(m.At(x, y)).(color.NRGBA64)
-					cr[0][i+0] = uint8(c.R >> 8)
-					cr[0][i+1] = uint8(c.R)
-					cr[0][i+2] = uint8(c.G >> 8)
-					cr[0][i+3] = uint8(c.G)
-					cr[0][i+4] = uint8(c.B >> 8)
-					cr[0][i+5] = uint8(c.B)
-					cr[0][i+6] = uint8(c.A >> 8)
-					cr[0][i+7] = uint8(c.A)
+					cr[0][i+0] = byte(c.R >> 8)
+					cr[0][i+1] = byte(c.R & 0xff)
+					cr[0][i+2] = byte(c.G >> 8)
+					cr[0][i+3] = byte(c.G & 0xff)
+					cr[0][i+4] = byte(c.B >> 8)
+					cr[0][i+5] = byte(c.B & 0xff)
+					cr[0][i+6] = byte(c.A >> 8)
+					cr[0][i+7] = byte(c.A & 0xff)
 					i += 8
 				}
 			}
@@ -720,7 +728,7 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 	}
 
 	for i := bpp; i < n; i++ {
-		cdat3[i] = cdat0[i] - uint8((int(cdat0[i-bpp])+int(pdat[i]))/2)
+		cdat3[i] = cdat0[i] - average8(cdat0[i-bpp], pdat[i])
 		sum += abs8(cdat3[i])
 
 		if sum >= best {
@@ -761,6 +769,20 @@ func levelToZlib(l CompressionLevel) int {
 
 		return zlib.DefaultCompression
 	}
+}
+
+// uint32FromInt converts a non-negative int when it fits in uint32.
+func uint32FromInt(value int) (uint32, bool) {
+	if value < 0 {
+		return 0, false
+	}
+
+	unsigned := uint64(value)
+	if unsigned > uint64(^uint32(0)) {
+		return 0, false
+	}
+
+	return uint32(unsigned), true
 }
 
 // encode is the shared implementation behind Encoder.Encode and

@@ -16,6 +16,7 @@ var pixelCounts = []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 63, 64, 65, 64
 
 // TestAddInto compares the byte-add kernel with a scalar reference.
 func TestAddInto(t *testing.T) {
+	//nolint:gosec // G404: deterministic test inputs are required.
 	r := rand.New(rand.NewSource(1))
 	for _, n := range testLengths {
 		dst := randBytes(n, r)
@@ -38,6 +39,7 @@ func TestAddInto(t *testing.T) {
 
 // TestSubAndSumAbs compares byte differences and their signed-byte magnitude sum.
 func TestSubAndSumAbs(t *testing.T) {
+	//nolint:gosec // G404: deterministic test inputs are required.
 	r := rand.New(rand.NewSource(2))
 	for _, n := range testLengths {
 		a := randBytes(n, r)
@@ -62,6 +64,7 @@ func TestSubAndSumAbs(t *testing.T) {
 
 // TestExpandRGBToRGBA verifies RGB expansion and opaque alpha bytes.
 func TestExpandRGBToRGBA(t *testing.T) {
+	//nolint:gosec // G404: deterministic test inputs are required.
 	r := rand.New(rand.NewSource(4))
 	for _, px := range pixelCounts {
 		src := randBytes(px*3, r)
@@ -84,6 +87,7 @@ func TestExpandRGBToRGBA(t *testing.T) {
 
 // TestCompactRGBAToRGB verifies RGBA compaction without writing past the output.
 func TestCompactRGBAToRGB(t *testing.T) {
+	//nolint:gosec // G404: deterministic test inputs are required.
 	r := rand.New(rand.NewSource(5))
 	for _, px := range pixelCounts {
 		src := randBytes(px*4, r)
@@ -108,7 +112,7 @@ func TestCompactRGBAToRGB(t *testing.T) {
 func randBytes(n int, r *rand.Rand) []byte {
 	b := make([]byte, n)
 	for i := range b {
-		b[i] = byte(r.Intn(256))
+		b[i] = byte(r.Intn(256) & 0xff)
 	}
 
 	return b
