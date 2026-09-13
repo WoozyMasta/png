@@ -186,6 +186,7 @@ func (d *decoder) Read(p []byte) (int, error) {
 		}
 
 		d.crc.Reset()
+
 		if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
 			return 0, err
 		}
@@ -198,6 +199,7 @@ func (d *decoder) Read(p []byte) (int, error) {
 	readLength := min(len(p), int(d.idatLength))
 	n, err := d.r.Read(p[:readLength])
 	n32, ok := uint32FromInt(n)
+
 	if !ok || n > readLength || n32 > d.idatLength {
 		return 0, FormatError("invalid IDAT read count")
 	}
@@ -1176,6 +1178,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 
 	length := binary.BigEndian.Uint32(d.tmp[:4])
 	d.crc.Reset()
+
 	if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
 		return err
 	}
@@ -1256,6 +1259,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 
 	for length > 0 {
 		readLength := min(length, uint32(len(ignored)))
+
 		_, err := io.ReadFull(d.r, ignored[:readLength])
 		if err != nil {
 			return err

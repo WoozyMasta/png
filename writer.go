@@ -149,6 +149,7 @@ func (e *encoder) writeIHDR() {
 	b := e.m.Bounds()
 	width, okWidth := uint32FromInt(b.Dx())
 	height, okHeight := uint32FromInt(b.Dy())
+
 	if !okWidth || !okHeight || width == 0 || height == 0 || width > 1<<31-1 || height > 1<<31-1 {
 		e.err = UnsupportedError("image dimensions exceed PNG limits")
 

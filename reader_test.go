@@ -185,6 +185,7 @@ func TestReader(t *testing.T) {
 
 			continue
 		}
+
 		defer func() {
 			if err := sf.Close(); err != nil {
 				t.Errorf("close SNG fixture for %s: %v", fn, err)
@@ -278,6 +279,7 @@ func TestPalettedDecodeConfig(t *testing.T) {
 
 			continue
 		}
+
 		defer func() {
 			if err := f.Close(); err != nil {
 				t.Errorf("close %s: %v", fn, err)
@@ -949,9 +951,11 @@ func readPNG(filename string) (image.Image, error) {
 
 	img, decodeErr := Decode(f)
 	closeErr := f.Close()
+
 	if decodeErr != nil {
 		return nil, decodeErr
 	}
+
 	if closeErr != nil {
 		return nil, closeErr
 	}
@@ -968,6 +972,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) (returnErr error) {
 	}()
 
 	var writeErr error
+
 	writeString := func(s string) {
 		if writeErr == nil {
 			_, writeErr = io.WriteString(w, s)
@@ -1236,6 +1241,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) (returnErr error) {
 	}
 
 	writeString("}\n")
+
 	return writeErr
 }
 
@@ -1249,6 +1255,7 @@ func pngChunk(typ string, data []byte) []byte {
 	if !ok {
 		panic("PNG chunk is too large")
 	}
+
 	binary.BigEndian.PutUint32(buf[:], length)
 
 	out = append(out, buf[:]...)
@@ -1268,13 +1275,16 @@ func makeGray8PNG(t *testing.T, width, height int, scanlines []byte) []byte {
 
 	ihdr := make([]byte, 13)
 	width32, ok := uint32FromInt(width)
+
 	if !ok {
 		t.Fatalf("invalid image width %d", width)
 	}
+
 	height32, ok := uint32FromInt(height)
 	if !ok {
 		t.Fatalf("invalid image height %d", height)
 	}
+
 	binary.BigEndian.PutUint32(ihdr[0:4], width32)
 	binary.BigEndian.PutUint32(ihdr[4:8], height32)
 
