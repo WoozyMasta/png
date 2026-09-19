@@ -717,15 +717,21 @@ func (d *decoder) readImagePass(r io.Reader, pass int, allocateOnly bool) (image
 
 		// Convert from bytes to colors.
 		switch d.cb {
-		case cbG1:
+		case cbG1, cbG2, cbG4:
+			// Packed grayscale samples are most-significant first in each byte.
+			pixelsPerByte := 8 / d.depth
+			sampleShift := uint(8 - d.depth)
+			sampleMask := byte(0xff) >> sampleShift
+			sampleScale := byte(0xff) / sampleMask
+
 			if d.useTransparent {
 				ty := d.transparent[1]
 				pix, i := nrgba.Pix, pixOffset
 
-				for x := 0; x < width; x += 8 {
-					b := cdat[x/8]
-					for x2 := 0; x2 < 8 && x+x2 < width; x2++ {
-						ycol := (b >> 7) * 0xff
+				for byteIndex, b := range cdat {
+					x := byteIndex * pixelsPerByte
+					for x2 := 0; x2 < pixelsPerByte && x+x2 < width; x2++ {
+						ycol := ((b >> sampleShift) & sampleMask) * sampleScale
 						acol := uint8(0xff)
 
 						if ycol == ty {
@@ -734,7 +740,7 @@ func (d *decoder) readImagePass(r io.Reader, pass int, allocateOnly bool) (image
 
 						pix[i+0], pix[i+1], pix[i+2], pix[i+3] = ycol, ycol, ycol, acol
 						i += 4
-						b <<= 1
+						b <<= uint(d.depth)
 					}
 				}
 
@@ -742,86 +748,12 @@ func (d *decoder) readImagePass(r io.Reader, pass int, allocateOnly bool) (image
 			} else {
 				pix, i := gray.Pix, pixOffset
 
-				for x := 0; x < width; x += 8 {
-					b := cdat[x/8]
-					for x2 := 0; x2 < 8 && x+x2 < width; x2++ {
-						pix[i] = (b >> 7) * 0xff
+				for byteIndex, b := range cdat {
+					x := byteIndex * pixelsPerByte
+					for x2 := 0; x2 < pixelsPerByte && x+x2 < width; x2++ {
+						pix[i] = ((b >> sampleShift) & sampleMask) * sampleScale
 						i++
-						b <<= 1
-					}
-				}
-
-				pixOffset += gray.Stride
-			}
-
-		case cbG2:
-			if d.useTransparent {
-				ty := d.transparent[1]
-				pix, i := nrgba.Pix, pixOffset
-
-				for x := 0; x < width; x += 4 {
-					b := cdat[x/4]
-					for x2 := 0; x2 < 4 && x+x2 < width; x2++ {
-						ycol := (b >> 6) * 0x55
-						acol := uint8(0xff)
-
-						if ycol == ty {
-							acol = 0x00
-						}
-
-						pix[i+0], pix[i+1], pix[i+2], pix[i+3] = ycol, ycol, ycol, acol
-						i += 4
-						b <<= 2
-					}
-				}
-
-				pixOffset += nrgba.Stride
-			} else {
-				pix, i := gray.Pix, pixOffset
-
-				for x := 0; x < width; x += 4 {
-					b := cdat[x/4]
-					for x2 := 0; x2 < 4 && x+x2 < width; x2++ {
-						pix[i] = (b >> 6) * 0x55
-						i++
-						b <<= 2
-					}
-				}
-
-				pixOffset += gray.Stride
-			}
-
-		case cbG4:
-			if d.useTransparent {
-				ty := d.transparent[1]
-				pix, i := nrgba.Pix, pixOffset
-
-				for x := 0; x < width; x += 2 {
-					b := cdat[x/2]
-					for x2 := 0; x2 < 2 && x+x2 < width; x2++ {
-						ycol := (b >> 4) * 0x11
-						acol := uint8(0xff)
-
-						if ycol == ty {
-							acol = 0x00
-						}
-
-						pix[i+0], pix[i+1], pix[i+2], pix[i+3] = ycol, ycol, ycol, acol
-						i += 4
-						b <<= 4
-					}
-				}
-
-				pixOffset += nrgba.Stride
-			} else {
-				pix, i := gray.Pix, pixOffset
-
-				for x := 0; x < width; x += 2 {
-					b := cdat[x/2]
-					for x2 := 0; x2 < 2 && x+x2 < width; x2++ {
-						pix[i] = (b >> 4) * 0x11
-						i++
-						b <<= 4
+						b <<= uint(d.depth)
 					}
 				}
 
