@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"hash/crc32"
 	"image"
@@ -172,25 +173,22 @@ func TestReader(t *testing.T) {
 			sngDone <- sng(pipew, fn, img)
 		}()
 
-		defer func() {
-			if err := piper.Close(); err != nil {
-				t.Errorf("close SNG reader for %s: %v", fn, err)
-			}
-		}()
-
 		// Read the .sng file.
 		sf, err := os.Open("testdata/pngsuite/" + fn + ".sng")
 		if err != nil {
 			t.Error(fn, err)
 
+			if closeErr := piper.Close(); closeErr != nil {
+				t.Errorf("close SNG reader for %s: %v", fn, closeErr)
+			}
+
+			sngErr := <-sngDone
+			if sngErr != nil && !errors.Is(sngErr, io.ErrClosedPipe) {
+				t.Errorf("format %s as SNG: %v", fn, sngErr)
+			}
+
 			continue
 		}
-
-		defer func() {
-			if err := sf.Close(); err != nil {
-				t.Errorf("close SNG fixture for %s: %v", fn, err)
-			}
-		}()
 
 		sb := bufio.NewScanner(sf)
 
@@ -247,6 +245,14 @@ func TestReader(t *testing.T) {
 		if err := <-sngDone; err != nil {
 			t.Errorf("format %s as SNG: %v", fn, err)
 		}
+
+		if err := sf.Close(); err != nil {
+			t.Errorf("close SNG fixture for %s: %v", fn, err)
+		}
+
+		if err := piper.Close(); err != nil {
+			t.Errorf("close SNG reader for %s: %v", fn, err)
+		}
 	}
 }
 
@@ -280,13 +286,11 @@ func TestPalettedDecodeConfig(t *testing.T) {
 			continue
 		}
 
-		defer func() {
-			if err := f.Close(); err != nil {
-				t.Errorf("close %s: %v", fn, err)
-			}
-		}()
-
 		cfg, err := DecodeConfig(f)
+		if closeErr := f.Close(); closeErr != nil {
+			t.Errorf("close %s: %v", fn, closeErr)
+		}
+
 		if err != nil {
 			t.Errorf("%s: %v", fn, err)
 
@@ -627,8 +631,12 @@ func TestDimensionOverflow(t *testing.T) {
 		if tc.unsupportedConfig {
 			if err == nil {
 				t.Errorf("i=%d: DecodeConfig: got nil error, want non-nil", i)
-			} else if _, ok := err.(UnsupportedError); !ok {
-				t.Fatalf("Decode: got %v (of type %T), want non-nil error (of type png.UnsupportedError)", err, err)
+			} else {
+				var unsupported UnsupportedError
+
+				if !errors.As(err, &unsupported) {
+					t.Fatalf("Decode: got %v (of type %T), want non-nil error (of type png.UnsupportedError)", err, err)
+				}
 			}
 
 			continue
@@ -1229,7 +1237,7 @@ func sng(w io.WriteCloser, filename string, png image.Image) (returnErr error) {
 
 			if c != 0 {
 				for c != 8/bitdepth {
-					b = b << uint(bitdepth)
+					b <<= uint(bitdepth)
 					c++
 				}
 

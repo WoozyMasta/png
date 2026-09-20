@@ -401,7 +401,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 
 			if c != 0 {
 				for c != pixelsPerByte {
-					a = a << uint(bitsPerPixel)
+					a <<= uint(bitsPerPixel)
 					c++
 				}
 

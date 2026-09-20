@@ -29,7 +29,7 @@ func FuzzDecode(f *testing.F) {
 			continue
 		}
 
-		b, err := os.ReadFile(filepath.Join("testdata/common", de.Name()))
+		b, err := os.ReadFile(filepath.Join("testdata", "common", de.Name()))
 		if err != nil {
 			f.Fatalf("failed to read testdata: %s", err)
 		}

@@ -15,7 +15,7 @@ import (
 	"github.com/woozymasta/png"
 )
 
-// ExampleDecode decodes a PNG image and prints it as grayscale text.
+// ExampleDecode decodes a PNG image and prints a grayscale preview.
 func ExampleDecode() {
 	// This example uses png.Decode which can only decode PNG images.
 	// Consider using the general image.Decode as it can sniff and decode any registered image format.
@@ -29,11 +29,21 @@ func ExampleDecode() {
 		log.Fatal(err)
 	}
 
+	const previewSize = 8
+
+	bounds := img.Bounds()
 	levels := []string{" ", "░", "▒", "▓", "█"}
 
-	for y := img.Bounds().Min.Y; y < img.Bounds().Max.Y; y++ {
-		for x := img.Bounds().Min.X; x < img.Bounds().Max.X; x++ {
-			c := color.GrayModel.Convert(img.At(x, y)).(color.Gray)
+	fmt.Printf("%dx%d grayscale preview:\n", previewSize, previewSize)
+
+	for y := range previewSize {
+		py := bounds.Min.Y + y*bounds.Dy()/previewSize
+
+		fmt.Print("|")
+
+		for x := range previewSize {
+			px := bounds.Min.X + x*bounds.Dx()/previewSize
+			c := color.GrayModel.Convert(img.At(px, py)).(color.Gray)
 			level := c.Y / 51 // 51 * 5 = 255
 
 			if level == 5 {
@@ -43,11 +53,22 @@ func ExampleDecode() {
 			fmt.Print(levels[level])
 		}
 
-		fmt.Print("\n")
+		fmt.Println("|")
 	}
+
+	// Output:
+	// 8x8 grayscale preview:
+	// |    ░   |
+	// |  ▒▓█▓  |
+	// | ▓█▒▒▓▓ |
+	// |  ▓▓▓▓▓▒|
+	// |  ▓▓▓▒▓▓|
+	// |   ▓▓▓▓▓|
+	// |   ▓▓▓▓░|
+	// |   ▓▓▓  |
 }
 
-// ExampleEncode generates an NRGBA image and writes it as a PNG file.
+// ExampleEncode generates an NRGBA image and encodes it as PNG data.
 func ExampleEncode() {
 	const width, height = 256, 256
 
@@ -65,20 +86,14 @@ func ExampleEncode() {
 		}
 	}
 
-	f, err := os.Create("image.png")
-	if err != nil {
+	var encoded bytes.Buffer
+
+	if err := png.Encode(&encoded, img); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := png.Encode(f, img); err != nil {
-		if closeErr := f.Close(); closeErr != nil {
-			log.Printf("close image.png: %v", closeErr)
-		}
+	fmt.Println("encoded PNG")
 
-		log.Fatal(err)
-	}
-
-	if err := f.Close(); err != nil {
-		log.Fatal(err)
-	}
+	// Output:
+	// encoded PNG
 }

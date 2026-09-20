@@ -715,16 +715,16 @@ func toNRGBA64(m image.Image) *image.NRGBA64 {
 func maxIDATLen(data []byte) uint32 {
 	const chunkFieldsLength = 12 // length + name + crc
 
-	var max uint32
+	var maxLength uint32
 
 	for i := len(pngHeader); i < len(data)-chunkFieldsLength; {
 		length := binary.BigEndian.Uint32(data[i : i+4])
-		if string(data[i+4:i+8]) == "IDAT" && length > max {
-			max = length
+		if string(data[i+4:i+8]) == "IDAT" && length > maxLength {
+			maxLength = length
 		}
 
 		i += chunkFieldsLength + int(length)
 	}
 
-	return max
+	return maxLength
 }

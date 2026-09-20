@@ -11,10 +11,11 @@
 package main
 
 import (
-	. "github.com/mmcloughlin/avo/build"
-	. "github.com/mmcloughlin/avo/operand"
+	. "github.com/mmcloughlin/avo/build"   //nolint:revive // Avo's assembler DSL uses dot-imported build symbols.
+	. "github.com/mmcloughlin/avo/operand" //nolint:revive // Avo's assembler DSL uses dot-imported operand symbols.
 )
 
+// main configures and generates the amd64 SIMD assembly kernels.
 func main() {
 	// Only build these symbols when the purego tag is absent. Combined with the
 	// _amd64 file-name suffix on the outputs this yields `amd64 && !purego`.
@@ -46,15 +47,18 @@ func expandRGBToRGBABlocks() {
 
 	shuf := XMM()
 	MOVOU(expandShuffle(), shuf)
+
 	alpha := XMM()
 	MOVOU(expandAlpha(), alpha)
 
 	i := GP64() // src position
 	XORQ(i, i)
+
 	j := GP64() // dst position
 	XORQ(j, j)
 
 	Label("loop")
+
 	end := GP64()
 	LEAQ(Mem{Base: i, Disp: 16}, end) // end = i + 16
 	CMPQ(end, n)
@@ -93,10 +97,12 @@ func compactRGBAToRGBBlocks() {
 
 	i := GP64() // src position
 	XORQ(i, i)
+
 	j := GP64() // dst position
 	XORQ(j, j)
 
 	Label("loop")
+
 	end := GP64()
 	LEAQ(Mem{Base: j, Disp: 16}, end) // end = j + 16
 	CMPQ(end, n)
@@ -119,14 +125,18 @@ func compactRGBAToRGBBlocks() {
 // R,G,B into each output pixel's first 3 bytes; 0x80 zeroes the alpha byte.
 func expandShuffle() Mem {
 	g := GLOBL("expandShuffleMask", RODATA|NOPTR)
+
 	DATA(0, String("\x00\x01\x02\x80\x03\x04\x05\x80\x06\x07\x08\x80\x09\x0a\x0b\x80"))
+
 	return g
 }
 
 // expandAlpha is 0xFF in every alpha byte position, 0 elsewhere.
 func expandAlpha() Mem {
 	g := GLOBL("expandAlphaMask", RODATA|NOPTR)
+
 	DATA(0, String("\x00\x00\x00\xff\x00\x00\x00\xff\x00\x00\x00\xff\x00\x00\x00\xff"))
+
 	return g
 }
 
@@ -134,7 +144,9 @@ func expandAlpha() Mem {
 // top 4 bytes are don't-care (0x80 -> zero).
 func compactShuffle() Mem {
 	g := GLOBL("compactShuffleMask", RODATA|NOPTR)
+
 	DATA(0, String("\x00\x01\x02\x04\x05\x06\x08\x09\x0a\x0c\x0d\x0e\x80\x80\x80\x80"))
+
 	return g
 }
 
@@ -146,7 +158,7 @@ func addIntoBlocks() {
 	dst := Load(Param("dst").Base(), GP64())
 	src := Load(Param("src").Base(), GP64())
 	n := Load(Param("dst").Len(), GP64())
-	ANDQ(I32(-16), n) // n = len(dst) &^ 15
+	ANDQ(I32(-16), n) // Keep only complete 16-byte blocks.
 
 	i := GP64()
 	XORQ(i, i)
@@ -157,6 +169,7 @@ func addIntoBlocks() {
 
 	a := XMM()
 	b := XMM()
+
 	MOVOU(Mem{Base: dst, Index: i, Scale: 1}, a)
 	MOVOU(Mem{Base: src, Index: i, Scale: 1}, b)
 	PADDB(b, a) // a += b (packed bytes)
@@ -183,6 +196,7 @@ func subSumBlocks() {
 
 	acc := XMM()
 	zero := XMM()
+
 	PXOR(acc, acc)
 	PXOR(zero, zero)
 
@@ -196,6 +210,7 @@ func subSumBlocks() {
 	va := XMM()
 	vb := XMM()
 	vneg := XMM()
+
 	MOVOU(Mem{Base: aptr, Index: i, Scale: 1}, va)
 	MOVOU(Mem{Base: bptr, Index: i, Scale: 1}, vb)
 	PSUBB(vb, va)                                 // va = a - b = out
@@ -209,11 +224,14 @@ func subSumBlocks() {
 	JMP(LabelRef("loop"))
 
 	Label("reduce")
+
 	// Horizontally add the two 64-bit lanes of acc.
 	res := GP64()
 	MOVQ(acc, res) // low lane
+
 	hi := XMM()
 	PSHUFD(Imm(0xEE), acc, hi) // hi low qword = acc high qword
+
 	hireg := GP64()
 	MOVQ(hi, hireg)
 	ADDQ(hireg, res)

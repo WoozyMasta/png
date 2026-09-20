@@ -96,8 +96,8 @@ var interlacing = []interlaceScan{
 	{1, 2, 0, 1},
 }
 
-// chunkOrderError reports a PNG chunk that appears outside its permitted order.
-var chunkOrderError = FormatError("chunk out of order")
+// errChunkOrder reports a PNG chunk that appears outside its permitted order.
+var errChunkOrder = FormatError("chunk out of order")
 
 // interlaceScan defines the placement and size of a pass for Adam7 interlacing.
 type interlaceScan struct {
@@ -1119,7 +1119,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	switch string(d.tmp[4:8]) {
 	case "IHDR":
 		if d.stage != dsStart {
-			return chunkOrderError
+			return errChunkOrder
 		}
 
 		d.stage = dsSeenIHDR
@@ -1128,7 +1128,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 
 	case "PLTE":
 		if d.stage != dsSeenIHDR {
-			return chunkOrderError
+			return errChunkOrder
 		}
 
 		d.stage = dsSeenPLTE
@@ -1138,14 +1138,14 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	case "tRNS":
 		if cbPaletted(d.cb) {
 			if d.stage != dsSeenPLTE {
-				return chunkOrderError
+				return errChunkOrder
 			}
 		} else if cbTrueColor(d.cb) {
 			if d.stage != dsSeenIHDR && d.stage != dsSeenPLTE {
-				return chunkOrderError
+				return errChunkOrder
 			}
 		} else if d.stage != dsSeenIHDR {
-			return chunkOrderError
+			return errChunkOrder
 		}
 
 		d.stage = dsSeentRNS
@@ -1154,7 +1154,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 
 	case "IDAT":
 		if d.stage < dsSeenIHDR || d.stage > dsSeenIDAT || (d.stage == dsSeenIHDR && cbPaletted(d.cb)) {
-			return chunkOrderError
+			return errChunkOrder
 		} else if d.stage == dsSeenIDAT {
 			// Ignore trailing zero-length or garbage IDAT chunks.
 			//
@@ -1174,7 +1174,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 
 	case "IEND":
 		if d.stage != dsSeenIDAT {
-			return chunkOrderError
+			return errChunkOrder
 		}
 
 		d.stage = dsSeenIEND
