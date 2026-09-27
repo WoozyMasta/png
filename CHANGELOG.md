@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
+## Unreleased
+
+### Removed
+
+* Runtime SSSE3 detection no longer depends on `golang.org/x/sys`.
+
 ## [1.2.0][] - 2026-07-15
 
 ### Changed

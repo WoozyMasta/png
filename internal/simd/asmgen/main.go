@@ -5,8 +5,7 @@
 //
 // The add/sum kernels are plain SSE2 (part of the amd64 baseline).
 // Shuffle kernels use PSHUFB (SSSE3);
-// the Go wrappers gate them on a runtime CPU feature check (golang.org/x/sys/cpu)
-// and fall back to scalar Go otherwise.
+// the Go wrappers gate them on a runtime CPU feature check and fall back to scalar Go otherwise.
 // The Go wrappers also handle the scalar tail left by each kernel.
 package main
 
