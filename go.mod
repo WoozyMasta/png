@@ -1,5 +1,5 @@
 module github.com/woozymasta/png
 
-go 1.24.0
+go 1.25
 
-require github.com/klauspost/compress v1.19.0
+require github.com/klauspost/compress v1.20.5
