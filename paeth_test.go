@@ -26,13 +26,6 @@ func TestPaeth(t *testing.T) {
 	}
 }
 
-// BenchmarkPaeth measures the Paeth predictor's per-pixel cost.
-func BenchmarkPaeth(b *testing.B) {
-	for i := 0; i < b.N; i++ {
-		paeth(uint8(i>>16), uint8(i>>8), uint8(i))
-	}
-}
-
 // TestPaethDecode compares the optimized row filter with a simple reference.
 func TestPaethDecode(t *testing.T) {
 	pdat0 := make([]byte, 32)

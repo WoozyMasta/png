@@ -15,11 +15,12 @@ func BenchmarkAddInto(b *testing.B) {
 
 	b.SetBytes(rowLen)
 	b.ReportAllocs()
-	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		AddInto(dst, src)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // BenchmarkSubAndSumAbs measures difference and absolute-sum throughput.
@@ -29,11 +30,12 @@ func BenchmarkSubAndSumAbs(b *testing.B) {
 	dst := make([]byte, rowLen)
 	b.SetBytes(rowLen)
 	b.ReportAllocs()
-	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		_ = SubAndSumAbs(dst, a, c)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // BenchmarkExpandRGBToRGBA measures RGB-to-RGBA conversion throughput.
@@ -49,11 +51,12 @@ func BenchmarkExpandRGBToRGBA(b *testing.B) {
 	dst := make([]byte, px*4)
 	b.SetBytes(px * 4)
 	b.ReportAllocs()
-	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		ExpandRGBToRGBA(dst, src, px)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // BenchmarkCompactRGBAToRGB measures RGBA-to-RGB conversion throughput.
@@ -69,11 +72,12 @@ func BenchmarkCompactRGBAToRGB(b *testing.B) {
 	dst := make([]byte, px*3)
 	b.SetBytes(px * 3)
 	b.ReportAllocs()
-	b.ResetTimer()
 
-	for i := 0; i < b.N; i++ {
+	for b.Loop() {
 		CompactRGBAToRGB(dst, src, px)
 	}
+
+	reportMPixPerSecond(b)
 }
 
 // makeRow returns deterministic RGBA row data for SIMD benchmarks.
@@ -84,4 +88,12 @@ func makeRow(seed byte) []byte {
 	}
 
 	return b
+}
+
+// reportMPixPerSecond reports pixel throughput in megapixels per second.
+func reportMPixPerSecond(b *testing.B) {
+	const pixelsPerOperation = rowLen / 4
+
+	megapixelsPerSecond := float64(b.N) * float64(pixelsPerOperation) / b.Elapsed().Seconds() / 1e6
+	b.ReportMetric(megapixelsPerSecond, "MPix/s")
 }
