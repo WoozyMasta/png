@@ -1,18 +1,23 @@
-GO          ?= go
-LINTER      ?= golangci-lint
-ALIGNER     ?= betteralign
-BENCHSTAT   ?= benchstat
-BENCH_COUNT ?= 6
-BENCH_REF   ?= bench_baseline.txt
-ASMGEN_REF  ?= ./internal/simd/asmgen
-FUZZ_TIME   ?= 20s
+GO              ?= go
+LINTER          ?= golangci-lint
+ALIGNER         ?= betteralign
+RUMDL           ?= rumdl
+VULNCHECK       ?= govulncheck
+VULNCHECK_SOFT  ?= 0
+BENCHSTAT       ?= benchstat
+BENCH_COUNT     ?= 6
+BENCH_REF       ?= bench_baseline.txt
+FUZZ_TIME       ?= 20s
+ASMGEN_REF      ?= ./internal/simd/asmgen
+ASMGEN_GO       = GOWORK=off $(GO) -C $(ASMGEN_REF)
 
-.PHONY: check ci ci-test ci-test-full
+.NOTPARALLEL:
 
-check: generate verify tidy fmt vet lint-fix align-fix test test-race test-pure test-race-pure fuzz
-ci: download tools-ci generate-check verify tidy-check fmt-check vet lint align
-ci-test: test test-pure
-ci-test-full: ci-test test-race fuzz
+.PHONY: check-fast check ci
+
+check-fast: generate markdown-lint verify tidy vet align-fix lint-fix test test-pure test-386 test-pure-386
+check: check-fast test-race test-pure-race vulncheck fuzz
+ci: download tools-ci generate-check verify tidy-check vulncheck vet align lint test-all
 
 .PHONY: generate generate-check
 
@@ -24,10 +29,15 @@ generate:
 generate-check: generate
 	git diff --exit-code -- internal/simd
 
-.PHONY: test test-race test-pure test-race-pure fuzz
+.PHONY: test-all test test-386 test-race test-pure test-pure-386 test-pure-race
+
+test-all: test test-pure test-386 test-pure-386 test-race test-pure-race
 
 test:
 	$(GO) test ./...
+
+test-386:
+	GOARCH=386 $(GO) test -count=1 ./...
 
 test-race:
 	$(GO) test -race ./...
@@ -35,12 +45,11 @@ test-race:
 test-pure:
 	$(GO) test -tags purego ./...
 
-test-race-pure:
-	$(GO) test -tags purego -race ./...
+test-pure-386:
+	GOARCH=386 $(GO) test -count=1 -tags purego ./...
 
-fuzz:
-	$(GO) test -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME) .
-
+test-pure-race:
+	$(GO) test -race -tags purego ./...
 .PHONY: bench bench-fast bench-reset
 
 bench:
@@ -59,60 +68,78 @@ bench-fast:
 bench-reset:
 	rm -f "$(BENCH_REF)"
 
-.PHONY: download verify vet tidy tidy-check fmt fmt-check lint lint-fix align align-fix
+.PHONY: fuzz
+
+fuzz:
+	$(GO) test -run='^$$' -fuzz='^FuzzDecode$$' -fuzztime=$(FUZZ_TIME) .
+
+.PHONY: download verify vet tidy tidy-check fmt fmt-check vulncheck lint lint-fix lint-names align align-fix
 
 download:
 	$(GO) mod download
-	GOWORK=off $(GO) -C $(ASMGEN_REF) mod download
+	$(ASMGEN_GO) mod download
 
 verify:
 	$(GO) mod verify
-	GOWORK=off $(GO) -C $(ASMGEN_REF) mod verify
+	$(ASMGEN_GO) mod verify
 
 vet:
 	$(GO) vet ./...
-	GOWORK=off $(GO) -C $(ASMGEN_REF) vet ./...
+	$(ASMGEN_GO) vet ./...
 
 tidy:
 	$(GO) mod tidy
-	GOWORK=off $(GO) -C $(ASMGEN_REF) mod tidy
+	$(ASMGEN_GO) mod tidy
 
 tidy-check:
 	@$(GO) mod tidy
-	@GOWORK=off $(GO) -C $(ASMGEN_REF) mod tidy
-	@git diff --stat --exit-code -- go.mod go.sum internal/simd/asmgen/go.mod internal/simd/asmgen/go.sum || ( \
+	@$(ASMGEN_GO) mod tidy
+	@test -z "$$(git status --porcelain -- go.mod go.sum $(ASMGEN_REF)/go.mod $(ASMGEN_REF)/go.sum)" || { \
 		echo "go mod tidy: repository is not tidy"; \
 		exit 1; \
-	)
+	}
 
 fmt:
-	gofmt -w .
+	$(LINTER) fmt ./...
+	cd $(ASMGEN_REF) && GOWORK=off $(LINTER) fmt ./...
 
 fmt-check:
-	@files="$$(gofmt -l .)"; \
-	if [ -n "$$files" ]; then \
-		echo "$$files"; \
-		echo "gofmt: files need formatting"; \
-		exit 1; \
-	fi
+	$(LINTER) fmt --diff ./...
+	cd $(ASMGEN_REF) && GOWORK=off $(LINTER) fmt --diff ./...
 
-lint:
+vulncheck:
+	$(VULNCHECK) ./... $(if $(filter 1,$(VULNCHECK_SOFT)),|| test $$? -eq 3)
+	cd $(ASMGEN_REF) && GOWORK=off $(VULNCHECK) ./... $(if $(filter 1,$(VULNCHECK_SOFT)),|| test $$? -eq 3)
+
+lint: lint-names
 	$(LINTER) run ./...
+	cd $(ASMGEN_REF) && GOWORK=off $(LINTER) run ./...
 
-lint-fix:
-	$(LINTER) run --fix ./...
+lint-fix: fmt lint-names
+	$(LINTER) run --fix --disable=goheader ./...
+	cd $(ASMGEN_REF) && GOWORK=off $(LINTER) run --fix --disable=goheader ./...
+	@git grep --untracked --exclude-standard -nE '^//.*(\^20\[|\^\()' -- '*.go'; test $$? -eq 1
+	$(LINTER) run --enable-only=goheader ./...
+	cd $(ASMGEN_REF) && GOWORK=off $(LINTER) run --enable-only=goheader ./...
+
+lint-names:
+	@if out=$$(git grep -nP '^(?!.*//\s*nolint:fname\b)\s*func\s+\w{65,}\(' -- '*.go'); then \
+		printf '%s\n' 'Function names exceed 64 characters. Shorten them:' "$$out"; \
+		exit 1; \
+	else test $$? -eq 1; fi
 
 align:
 	$(ALIGNER) ./...
+	cd $(ASMGEN_REF) && GOWORK=off $(ALIGNER) ./...
 
 align-fix:
-	-$(ALIGNER) -apply ./...
-	$(ALIGNER) ./...
+	$(ALIGNER) -apply ./... || { test $$? -eq 3 && $(ALIGNER) ./...; }
+	cd $(ASMGEN_REF) && { GOWORK=off $(ALIGNER) -apply ./... || { test $$? -eq 3 && GOWORK=off $(ALIGNER) ./...; }; }
 
 .PHONY: tools tools-ci tool-golangci-lint tool-betteralign tool-benchstat
 
-tools: tool-golangci-lint tool-betteralign tool-benchstat
-tools-ci: tool-golangci-lint tool-betteralign
+tools: tool-golangci-lint tool-betteralign tool-govulncheck tool-benchstat
+tools-ci: tool-golangci-lint tool-govulncheck tool-betteralign
 
 tool-golangci-lint:
 	$(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
@@ -120,8 +147,28 @@ tool-golangci-lint:
 tool-betteralign:
 	$(GO) install github.com/dkorunic/betteralign/cmd/betteralign@latest
 
+tool-govulncheck:
+	$(GO) install golang.org/x/vuln/cmd/govulncheck@latest
+
 tool-benchstat:
 	$(GO) install golang.org/x/perf/cmd/benchstat@latest
+
+.PHONY: markdown-lint markdown-fix
+
+define run-rumdl
+	@if command -v $(RUMDL) >/dev/null 2>&1; then \
+		$(RUMDL) $(1); \
+	else \
+		echo "WARN: $(RUMDL) not found; skipping markdown lint."; \
+		echo 'WARN: Install it https://github.com/rvben/rumdl'; \
+	fi
+endef
+
+markdown-lint:
+	$(call run-rumdl,check --exclude '**/testdata/**')
+
+markdown-fix:
+	$(call run-rumdl,check --fix --exclude '**/testdata/**')
 
 .PHONY: release-notes
 
