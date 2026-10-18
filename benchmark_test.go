@@ -4,55 +4,53 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	stdpng "image/png"
 	"io"
 	"os"
 	"testing"
 )
 
-// opaqueBenchmarkImage can be filled and checked for opaque pixels.
-type opaqueBenchmarkImage interface {
-	image.Image
-	Opaque() bool
-	Set(x, y int, c color.Color)
+// benchmarkImplementation holds the selected public encode and decode paths.
+type benchmarkImplementation struct {
+	encode       func(io.Writer, image.Image) error
+	decode       func(io.Reader) (image.Image, error)
+	decodeConfig func(io.Reader) (image.Config, error)
+	stdlib       bool
 }
 
-// BenchmarkPaeth measures the Paeth predictor's per-pixel cost.
-func BenchmarkPaeth(b *testing.B) {
-	for i := 0; b.Loop(); i++ {
-		paeth(uint8(i>>16), uint8(i>>8), uint8(i))
-	}
-
-	reportMPixPerSecond(b, 1)
+// stdlibBufferPool reuses one standard-library EncoderBuffer between encodes.
+type stdlibBufferPool struct {
+	buffer *stdpng.EncoderBuffer
 }
 
 // BenchmarkDecodeGray measures decoding throughput for an 8-bit grayscale image.
 func BenchmarkDecodeGray(b *testing.B) {
-	benchmarkDecode(b, "testdata/benchGray.png", 1)
+	benchmarkDecode(b, "testdata/benchGray.png")
 }
 
 // BenchmarkDecodeNRGBAGradient measures decoding throughput for an NRGBA gradient.
 func BenchmarkDecodeNRGBAGradient(b *testing.B) {
-	benchmarkDecode(b, "testdata/benchNRGBA-gradient.png", 4)
+	benchmarkDecode(b, "testdata/benchNRGBA-gradient.png")
 }
 
 // BenchmarkDecodeNRGBAOpaque measures decoding throughput for an opaque NRGBA image.
 func BenchmarkDecodeNRGBAOpaque(b *testing.B) {
-	benchmarkDecode(b, "testdata/benchNRGBA-opaque.png", 4)
+	benchmarkDecode(b, "testdata/benchNRGBA-opaque.png")
 }
 
 // BenchmarkDecodePaletted measures decoding throughput for an indexed-color image.
 func BenchmarkDecodePaletted(b *testing.B) {
-	benchmarkDecode(b, "testdata/benchPaletted.png", 1)
+	benchmarkDecode(b, "testdata/benchPaletted.png")
 }
 
 // BenchmarkDecodeRGB measures decoding throughput for a true-color image.
 func BenchmarkDecodeRGB(b *testing.B) {
-	benchmarkDecode(b, "testdata/benchRGB.png", 4)
+	benchmarkDecode(b, "testdata/benchRGB.png")
 }
 
 // BenchmarkDecodeInterlacing measures decoding throughput for an Adam7 image.
 func BenchmarkDecodeInterlacing(b *testing.B) {
-	benchmarkDecode(b, "testdata/benchRGB-interlace.png", 4)
+	benchmarkDecode(b, "testdata/benchRGB-interlace.png")
 }
 
 // BenchmarkDecodeGray16 measures decoding throughput for a generated Gray16 image.
@@ -67,7 +65,7 @@ func BenchmarkDecodeGray16(b *testing.B) {
 		}
 	}
 
-	benchmarkDecodeImage(b, img, 2)
+	benchmarkDecodeImage(b, img)
 }
 
 // BenchmarkDecodeRGBA64 measures decoding throughput for a generated RGBA64 image.
@@ -87,7 +85,7 @@ func BenchmarkDecodeRGBA64(b *testing.B) {
 		}
 	}
 
-	benchmarkDecodeImage(b, img, 8)
+	benchmarkDecodeImage(b, img)
 }
 
 // BenchmarkDecodeNRGBA64 measures decoding throughput for a generated NRGBA64 image.
@@ -111,67 +109,43 @@ func BenchmarkDecodeNRGBA64(b *testing.B) {
 		b.Fatal("expected image not to be opaque")
 	}
 
-	benchmarkDecodeImage(b, img, 8)
+	benchmarkDecodeImage(b, img)
 }
 
 // BenchmarkEncodeGray measures encoding throughput for a 640x480 grayscale image.
 func BenchmarkEncodeGray(b *testing.B) {
-	img := image.NewGray(image.Rect(0, 0, 640, 480))
-
-	b.SetBytes(640 * 480 * 1)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeImage(b, benchmarkGray())
 }
 
 // BenchmarkEncodeGrayWithBufferPool measures grayscale encoding with buffer reuse.
 func BenchmarkEncodeGrayWithBufferPool(b *testing.B) {
-	img := image.NewGray(image.Rect(0, 0, 640, 480))
-	e := Encoder{
-		BufferPool: &pool{},
+	img := benchmarkGray()
+	implementation := benchmarkImplementationFor(b)
+
+	var encode func(io.Writer, image.Image) error
+	if implementation.stdlib {
+		encoder := &stdpng.Encoder{BufferPool: &stdlibBufferPool{}}
+		encode = encoder.Encode
+	} else {
+		encoder := &Encoder{BufferPool: &pool{}}
+		encode = encoder.Encode
 	}
 
-	b.SetBytes(640 * 480 * 1)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := e.Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeWith(b, img, encode)
 }
 
 // BenchmarkEncodeNRGBOpaque measures encoding throughput for opaque NRGBA pixels.
 func BenchmarkEncodeNRGBOpaque(b *testing.B) {
 	img := image.NewNRGBA(image.Rect(0, 0, 640, 480))
-	benchmarkEncodeOpaque(b, img, color.NRGBA{0, 0, 0, 255})
+	fillBenchmarkNRGBAOpaque(img)
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodeNRGBA measures encoding throughput for a non-opaque NRGBA image.
 func BenchmarkEncodeNRGBA(b *testing.B) {
 	img := image.NewNRGBA(image.Rect(0, 0, 640, 480))
-	if img.Opaque() {
-		b.Fatal("expected image not to be opaque")
-	}
-
-	b.SetBytes(640 * 480 * 4)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	fillBenchmarkNRGBA(img)
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodePaletted measures encoding throughput for an indexed-color image.
@@ -180,23 +154,20 @@ func BenchmarkEncodePaletted(b *testing.B) {
 		color.RGBA{0, 0, 0, 255},
 		color.RGBA{255, 255, 255, 255},
 	})
-
-	b.SetBytes(640 * 480 * 1)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
+	for y := range img.Rect.Dy() {
+		for x := range img.Rect.Dx() {
+			img.Pix[y*img.Stride+x] = uint8((x/32 + y/16) & 1)
 		}
 	}
 
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodeRGBOpaque measures encoding throughput for opaque RGBA pixels.
 func BenchmarkEncodeRGBOpaque(b *testing.B) {
 	img := image.NewRGBA(image.Rect(0, 0, 640, 480))
-	benchmarkEncodeOpaque(b, img, color.RGBA{0, 0, 0, 255})
+	fillBenchmarkRGBAOpaque(img)
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodeRGBA measures encoding throughput for pixels with mixed alpha.
@@ -225,16 +196,7 @@ func BenchmarkEncodeRGBA(b *testing.B) {
 		b.Fatal("expected image not to be opaque")
 	}
 
-	b.SetBytes(width * height * 4)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodeGray16 measures encoding throughput for a 640x480 Gray16 image.
@@ -249,16 +211,7 @@ func BenchmarkEncodeGray16(b *testing.B) {
 		}
 	}
 
-	b.SetBytes(width * height * 2)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodeRGBA64 measures encoding throughput for an opaque RGBA64 image.
@@ -282,16 +235,7 @@ func BenchmarkEncodeRGBA64(b *testing.B) {
 		b.Fatal("expected image to be opaque")
 	}
 
-	b.SetBytes(width * height * 8)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeImage(b, img)
 }
 
 // BenchmarkEncodeNRGBA64 measures encoding throughput for a non-opaque NRGBA64 image.
@@ -315,98 +259,181 @@ func BenchmarkEncodeNRGBA64(b *testing.B) {
 		b.Fatal("expected image not to be opaque")
 	}
 
-	b.SetBytes(width * height * 8)
-	b.ReportAllocs()
-
-	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
-			b.Fatal(err)
-		}
-	}
-
-	reportMPixPerSecond(b, img.Bounds().Dx()*img.Bounds().Dy())
+	benchmarkEncodeImage(b, img)
 }
 
-// benchmarkDecode measures decoding throughput for a PNG fixture.
-func benchmarkDecode(b *testing.B, filename string, bytesPerPixel int) {
+// Get returns the buffer retained from the last standard-library encode.
+func (p *stdlibBufferPool) Get() *stdpng.EncoderBuffer {
+	return p.buffer
+}
+
+// Put retains a standard-library buffer for the next encode.
+func (p *stdlibBufferPool) Put(buffer *stdpng.EncoderBuffer) {
+	p.buffer = buffer
+}
+
+// benchmarkImplementationFor selects the implementation named by PNG_BENCH_IMPL.
+func benchmarkImplementationFor(b *testing.B) benchmarkImplementation {
+	b.Helper()
+
+	switch implementation := os.Getenv("PNG_BENCH_IMPL"); implementation {
+	case "", "optimized":
+		return benchmarkImplementation{
+			encode:       Encode,
+			decode:       Decode,
+			decodeConfig: DecodeConfig,
+		}
+
+	case "stdlib":
+		return benchmarkImplementation{
+			encode:       stdpng.Encode,
+			decode:       stdpng.Decode,
+			decodeConfig: stdpng.DecodeConfig,
+			stdlib:       true,
+		}
+
+	default:
+		b.Fatalf("invalid PNG_BENCH_IMPL %q: want stdlib or optimized", implementation)
+		return benchmarkImplementation{}
+	}
+}
+
+// benchmarkDecode measures fixture decoding throughput with the selected implementation.
+func benchmarkDecode(b *testing.B, filename string) {
+	implementation := benchmarkImplementationFor(b)
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		b.Fatal(err)
 	}
 
-	cfg, err := DecodeConfig(bytes.NewReader(data))
+	cfg, err := implementation.decodeConfig(bytes.NewReader(data))
 	if err != nil {
 		b.Fatal(err)
 	}
 
-	pixelsPerOp := cfg.Width * cfg.Height
-	b.SetBytes(int64(pixelsPerOp * bytesPerPixel))
+	pixelsPerOperation := cfg.Width * cfg.Height
 	b.ReportAllocs()
 
 	for b.Loop() {
-		if _, err := Decode(bytes.NewReader(data)); err != nil {
+		if _, err := implementation.decode(bytes.NewReader(data)); err != nil {
 			b.Fatal(err)
 		}
 	}
 
-	reportMPixPerSecond(b, pixelsPerOp)
+	reportMPixPerSecond(b, pixelsPerOperation)
 }
 
-// benchmarkDecodeImage encodes m once (outside the timed loop)
-// and then benchmarks decoding it.
-// Used for formats that have no committed testdata file,
-// notably the 16-bit color types.
-func benchmarkDecodeImage(b *testing.B, m image.Image, bytesPerPixel int) {
-	var buf bytes.Buffer
-
-	if err := Encode(&buf, m); err != nil {
+// benchmarkDecodeImage uses a standard-library encoded fixture for both implementations.
+func benchmarkDecodeImage(b *testing.B, img image.Image) {
+	var encoded bytes.Buffer
+	if err := stdpng.Encode(&encoded, img); err != nil {
 		b.Fatal(err)
 	}
 
-	data := buf.Bytes()
-	bd := m.Bounds()
-	pixelsPerOp := bd.Dx() * bd.Dy()
-	b.SetBytes(int64(pixelsPerOp * bytesPerPixel))
+	implementation := benchmarkImplementationFor(b)
+	pixelsPerOperation := img.Bounds().Dx() * img.Bounds().Dy()
 	b.ReportAllocs()
 
 	for b.Loop() {
-		if _, err := Decode(bytes.NewReader(data)); err != nil {
+		if _, err := implementation.decode(bytes.NewReader(encoded.Bytes())); err != nil {
 			b.Fatal(err)
 		}
 	}
 
-	reportMPixPerSecond(b, pixelsPerOp)
+	reportMPixPerSecond(b, pixelsPerOperation)
 }
 
-// benchmarkEncodeOpaque measures encoding for a fully opaque four-byte image.
-func benchmarkEncodeOpaque(b *testing.B, img opaqueBenchmarkImage, fillColor color.Color) {
-	b.Helper()
+// benchmarkEncodeImage encodes an image through the selected public implementation.
+func benchmarkEncodeImage(b *testing.B, img image.Image) {
+	implementation := benchmarkImplementationFor(b)
+	benchmarkEncodeWith(b, img, implementation.encode)
+}
 
-	bounds := img.Bounds()
-	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
-		for x := bounds.Min.X; x < bounds.Max.X; x++ {
-			img.Set(x, y, fillColor)
-		}
+// benchmarkEncodeWith reports the full PNG size and times repeated public encodes.
+func benchmarkEncodeWith(
+	b *testing.B,
+	img image.Image,
+	encode func(io.Writer, image.Image) error,
+) {
+	var output bytes.Buffer
+	if err := encode(&output, img); err != nil {
+		b.Fatal(err)
 	}
-
-	if !img.Opaque() {
-		b.Fatal("expected image to be opaque")
-	}
-
-	pixelsPerOp := bounds.Dx() * bounds.Dy()
-	b.SetBytes(int64(pixelsPerOp * 4))
+	pngSize := output.Len()
+	pixelsPerOperation := img.Bounds().Dx() * img.Bounds().Dy()
 	b.ReportAllocs()
 
 	for b.Loop() {
-		if err := Encode(io.Discard, img); err != nil {
+		if err := encode(io.Discard, img); err != nil {
 			b.Fatal(err)
 		}
 	}
 
-	reportMPixPerSecond(b, pixelsPerOp)
+	b.ReportMetric(float64(pngSize), "PNG-B/op")
+	reportMPixPerSecond(b, pixelsPerOperation)
 }
 
-// reportMPixPerSecond reports the benchmark's pixel throughput in megapixels per second.
+// benchmarkGray returns the shared deterministic input for the Gray encode flows.
+func benchmarkGray() *image.Gray {
+	const width, height = 640, 480
+	img := image.NewGray(image.Rect(0, 0, width, height))
+
+	for y := range height {
+		for x := range width {
+			img.Pix[y*img.Stride+x] = uint8((x*13 + y*7 + (x/16+y/8)*23) & 0xff)
+		}
+	}
+
+	return img
+}
+
+// fillBenchmarkNRGBA creates varied RGB values and mixed alpha, including transparent pixels.
+func fillBenchmarkNRGBA(img *image.NRGBA) {
+	const (
+		width  = 640
+		alpha0 = 0
+		alpha1 = 64
+		alpha2 = 160
+		alpha3 = 255
+	)
+
+	alpha := [4]uint8{alpha0, alpha1, alpha2, alpha3}
+	for y := range img.Rect.Dy() {
+		for x := range width {
+			img.SetNRGBA(x, y, color.NRGBA{
+				R: uint8(x*3 + y*5),
+				G: uint8(x*7 + y*11),
+				B: uint8(x*13 + y*17),
+				A: alpha[(x/16+y/8)%len(alpha)],
+			})
+		}
+	}
+}
+
+// fillBenchmarkOpaque varies RGB while keeping every pixel fully opaque.
+func fillBenchmarkOpaque(pix []byte, stride, width, height int) {
+	for y := range height {
+		for x := range width {
+			offset := y*stride + x*4
+			pix[offset+0] = uint8(x*3 + y*5)
+			pix[offset+1] = uint8(x*7 + y*11)
+			pix[offset+2] = uint8(x*13 + y*17)
+			pix[offset+3] = 0xff
+		}
+	}
+}
+
+// fillBenchmarkNRGBAOpaque prepares a varied opaque NRGBA benchmark image.
+func fillBenchmarkNRGBAOpaque(img *image.NRGBA) {
+	fillBenchmarkOpaque(img.Pix, img.Stride, img.Rect.Dx(), img.Rect.Dy())
+}
+
+// fillBenchmarkRGBAOpaque prepares the same varied opaque pixels in an RGBA image.
+func fillBenchmarkRGBAOpaque(img *image.RGBA) {
+	fillBenchmarkOpaque(img.Pix, img.Stride, img.Rect.Dx(), img.Rect.Dy())
+}
+
+// reportMPixPerSecond reports pixels processed per second in megapixels.
 func reportMPixPerSecond(b *testing.B, pixelsPerOperation int) {
 	megapixelsPerSecond := float64(b.N) * float64(pixelsPerOperation) / b.Elapsed().Seconds() / 1e6
 	b.ReportMetric(megapixelsPerSecond, "MPix/s")

@@ -6,7 +6,6 @@ package png
 
 import (
 	"bytes"
-	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,7 +37,7 @@ func FuzzDecode(f *testing.F) {
 	}
 
 	f.Fuzz(func(t *testing.T, b []byte) {
-		cfg, _, err := image.DecodeConfig(bytes.NewReader(b))
+		cfg, err := DecodeConfig(bytes.NewReader(b))
 		if err != nil {
 			return
 		}
@@ -47,8 +46,8 @@ func FuzzDecode(f *testing.F) {
 			return
 		}
 
-		img, typ, err := image.Decode(bytes.NewReader(b))
-		if err != nil || typ != "png" {
+		img, err := Decode(bytes.NewReader(b))
+		if err != nil {
 			return
 		}
 
