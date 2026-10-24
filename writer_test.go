@@ -8,11 +8,13 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
 	"io"
+	"strconv"
 	"testing"
 )
 
@@ -20,6 +22,44 @@ import (
 type pool struct {
 	b *EncoderBuffer
 }
+
+// dimensionTestImage exposes oversized bounds without allocating pixel data.
+type dimensionTestImage struct {
+	bounds  image.Rectangle
+	atCalls int
+}
+
+// At counts pixel reads to verify dimension checks run before image scans.
+func (m *dimensionTestImage) At(int, int) color.Color {
+	m.atCalls++
+
+	return color.Gray{}
+}
+
+// Bounds returns the dimensions under test.
+func (m *dimensionTestImage) Bounds() image.Rectangle {
+	return m.bounds
+}
+
+// ColorModel selects the grayscale encoder path without an opacity scan.
+func (*dimensionTestImage) ColorModel() color.Model {
+	return color.GrayModel
+}
+
+// dimensionTestPool records buffer requests made during validation.
+type dimensionTestPool struct {
+	getCalls int
+}
+
+// Get counts calls and provides no reusable buffer.
+func (p *dimensionTestPool) Get() *EncoderBuffer {
+	p.getCalls++
+
+	return nil
+}
+
+// Put discards any buffer returned by an encoder test.
+func (*dimensionTestPool) Put(*EncoderBuffer) {}
 
 // TestWriter checks PNG Suite images after an encode-and-decode round trip.
 func TestWriter(t *testing.T) {
@@ -232,6 +272,54 @@ func TestSubImage(t *testing.T) {
 		t.Error(err)
 
 		return
+	}
+}
+
+func TestEncodeDimensionOverflow(t *testing.T) {
+	if strconv.IntSize != 64 {
+		t.Skip("the oversized PNG dimension requires 64-bit int")
+	}
+
+	width := int64(1) << 31
+	img := &dimensionTestImage{bounds: image.Rect(0, 0, int(width), 1)}
+	pool := &dimensionTestPool{}
+	var output bytes.Buffer
+
+	err := (&Encoder{BufferPool: pool}).Encode(&output, img)
+	var unsupported UnsupportedError
+	if !errors.As(err, &unsupported) {
+		t.Fatalf("Encode error = %v, want UnsupportedError", err)
+	}
+	if img.atCalls != 0 {
+		t.Errorf("At called %d times, want no pixel reads", img.atCalls)
+	}
+	if pool.getCalls != 0 {
+		t.Errorf("BufferPool.Get called %d times, want no buffer request", pool.getCalls)
+	}
+	if output.Len() != 0 {
+		t.Errorf("wrote %d bytes before rejecting the image, want 0", output.Len())
+	}
+}
+
+func TestRowBufferSizeBoundary(t *testing.T) {
+	maxInt := int(^uint(0) >> 1)
+	width := maxInt / 128
+
+	rowSize, totalSize, err := rowBufferSize(width, 8)
+	if err != nil {
+		t.Fatalf("rowBufferSize(%d, 8): %v", width, err)
+	}
+	if rowSize != width+1 {
+		t.Errorf("row size = %d, want %d", rowSize, width+1)
+	}
+	if want := rowSize * (nFilter + 1); totalSize != want {
+		t.Errorf("scratch size = %d, want %d", totalSize, want)
+	}
+
+	_, _, err = rowBufferSize(width+1, 8)
+	var unsupported UnsupportedError
+	if !errors.As(err, &unsupported) {
+		t.Fatalf("rowBufferSize(%d, 8) error = %v, want UnsupportedError", width+1, err)
 	}
 }
 

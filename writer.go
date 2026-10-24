@@ -147,14 +147,8 @@ func (e *encoder) writeChunk(b []byte, name string) {
 // writeIHDR writes the image header chunk from the encoder's image metadata.
 func (e *encoder) writeIHDR() {
 	b := e.m.Bounds()
-	width, okWidth := uint32FromInt(b.Dx())
-	height, okHeight := uint32FromInt(b.Dy())
-
-	if !okWidth || !okHeight || width == 0 || height == 0 || width > 1<<31-1 || height > 1<<31-1 {
-		e.err = UnsupportedError("image dimensions exceed PNG limits")
-
-		return
-	}
+	width := uint32(b.Dx())
+	height := uint32(b.Dy())
 
 	binary.BigEndian.PutUint32(e.tmp[0:4], width)
 	binary.BigEndian.PutUint32(e.tmp[4:8], height)
@@ -239,7 +233,15 @@ func (e *encoder) writePLTEAndTRNS(p color.Palette) {
 }
 
 // writeImage converts, filters, and compresses image rows into w.
-func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) error {
+func (e *encoder) writeImage(
+	w io.Writer,
+	m image.Image,
+	cb int,
+	bitsPerPixel int,
+	rowSize int,
+	totalSize int,
+	level int,
+) error {
 	if e.zw == nil || e.zwLevel != level {
 		zw, err := zlib.NewWriterLevel(w, level)
 		if err != nil {
@@ -254,40 +256,6 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 
 	defer func() { _ = e.zw.Close() }()
 
-	bitsPerPixel := 0
-
-	switch cb {
-	case cbG8:
-		bitsPerPixel = 8
-
-	case cbTC8:
-		bitsPerPixel = 24
-
-	case cbP8:
-		bitsPerPixel = 8
-
-	case cbP4:
-		bitsPerPixel = 4
-
-	case cbP2:
-		bitsPerPixel = 2
-
-	case cbP1:
-		bitsPerPixel = 1
-
-	case cbTCA8:
-		bitsPerPixel = 32
-
-	case cbTC16:
-		bitsPerPixel = 48
-
-	case cbTCA16:
-		bitsPerPixel = 64
-
-	case cbG16:
-		bitsPerPixel = 16
-	}
-
 	// cr[*] and pr are the bytes for the current and previous row.
 	// cr[0] is unfiltered (or equivalently, filtered with the ftNone filter).
 	// cr[ft], for non-zero filter types ft, are buffers for transforming cr[0] under the
@@ -296,21 +264,19 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 	// All nFilter candidate rows plus the previous row share a single backing allocation (e.buf),
 	// carved into (nFilter+1) equal slices, so one image costs one allocation here instead of six.
 	b := m.Bounds()
-	sz := 1 + (bitsPerPixel*b.Dx()+7)/8
-
-	if total := sz * (nFilter + 1); cap(e.buf) < total {
-		e.buf = make([]uint8, total)
+	if cap(e.buf) < totalSize {
+		e.buf = make([]uint8, totalSize)
 	} else {
-		e.buf = e.buf[:total]
+		e.buf = e.buf[:totalSize]
 	}
 
 	for i := range e.cr {
-		e.cr[i] = e.buf[i*sz : (i+1)*sz : (i+1)*sz]
+		e.cr[i] = e.buf[i*rowSize : (i+1)*rowSize : (i+1)*rowSize]
 		e.cr[i][0] = uint8(i)
 	}
 
 	cr := e.cr
-	e.pr = e.buf[nFilter*sz : (nFilter+1)*sz : (nFilter+1)*sz]
+	e.pr = e.buf[nFilter*rowSize : (nFilter+1)*rowSize : (nFilter+1)*rowSize]
 	clear(e.pr)
 
 	pr := e.pr
@@ -564,7 +530,7 @@ func (e *encoder) writeImage(w io.Writer, m image.Image, cb int, level int) erro
 }
 
 // writeIDATs writes the compressed image data to one or more IDAT chunks.
-func (e *encoder) writeIDATs() {
+func (e *encoder) writeIDATs(bitsPerPixel, rowSize, totalSize int) {
 	if e.err != nil {
 		return
 	}
@@ -582,7 +548,15 @@ func (e *encoder) writeIDATs() {
 		e.bw.Reset(e)
 	}
 
-	e.err = e.writeImage(e.bw, e.m, e.cb, levelToZlib(e.compression))
+	e.err = e.writeImage(
+		e.bw,
+		e.m,
+		e.cb,
+		bitsPerPixel,
+		rowSize,
+		totalSize,
+		levelToZlib(e.compression),
+	)
 	if e.err != nil {
 		return
 	}
@@ -786,6 +760,70 @@ func uint32FromInt(value int) (uint32, bool) {
 	return uint32(unsigned), true
 }
 
+// bitsPerPixelFor returns the PNG row bit depth for a selected color type.
+func bitsPerPixelFor(cb int) int {
+	switch cb {
+	case cbG8, cbP8:
+		return 8
+
+	case cbTC8:
+		return 24
+
+	case cbP4:
+		return 4
+
+	case cbP2:
+		return 2
+
+	case cbP1:
+		return 1
+
+	case cbTCA8:
+		return 32
+
+	case cbTC16:
+		return 48
+
+	case cbTCA16:
+		return 64
+
+	case cbG16:
+		return 16
+
+	default:
+		return 0
+	}
+}
+
+// rowBufferSize returns the encoded row size and scratch allocation size.
+func rowBufferSize(width, bitsPerPixel int) (int, int, error) {
+	if width <= 0 || bitsPerPixel <= 0 {
+		return 0, 0, UnsupportedError("image row size exceeds platform limits")
+	}
+
+	const maxInt64 = int64(1<<63 - 1)
+	width64 := int64(width)
+	bitsPerPixel64 := int64(bitsPerPixel)
+	if width64 > (maxInt64-7)/bitsPerPixel64 {
+		return 0, 0, UnsupportedError("image row size exceeds platform limits")
+	}
+
+	pixelRowSize := (width64*bitsPerPixel64 + 7) / 8
+	rowSize := pixelRowSize + 1
+	filterCount := int64(nFilter + 1)
+	if rowSize > maxInt64/filterCount {
+		return 0, 0, UnsupportedError("image row size exceeds platform limits")
+	}
+
+	totalSize := rowSize * filterCount
+	maxInt := int64(int(^uint(0) >> 1))
+	if pixelRowSize > maxInt/128 || rowSize > maxInt || totalSize > maxInt {
+		return 0, 0, UnsupportedError("image row size exceeds platform limits")
+	}
+
+	return int(rowSize), int(totalSize), nil
+}
+
 // encode is the shared implementation behind Encoder.Encode and
 // AdvancedEncoder.Encode. bufferSize <= 0 selects the default IDAT buffer size.
 func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBufferPool, bufferSize int) error {
@@ -795,26 +833,9 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 	if mw <= 0 || mh <= 0 || mw >= 1<<32 || mh >= 1<<32 {
 		return FormatError("invalid image size: " + strconv.FormatInt(mw, 10) + "x" + strconv.FormatInt(mh, 10))
 	}
-
-	var e *encoder
-
-	if pool != nil {
-		buffer := pool.Get()
-		e = (*encoder)(buffer)
+	if mw > 1<<31-1 || mh > 1<<31-1 {
+		return UnsupportedError("image dimensions exceed PNG limits")
 	}
-
-	if e == nil {
-		e = &encoder{}
-	}
-
-	if pool != nil {
-		defer pool.Put((*EncoderBuffer)(e))
-	}
-
-	e.w = w
-	e.m = m
-	e.compression = level
-	e.bufferSize = bufferSize
 
 	var pal color.Palette
 
@@ -823,39 +844,64 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 		pal, _ = m.ColorModel().(color.Palette)
 	}
 
+	cb := 0
 	if pal != nil {
 		if len(pal) <= 2 {
-			e.cb = cbP1
+			cb = cbP1
 		} else if len(pal) <= 4 {
-			e.cb = cbP2
+			cb = cbP2
 		} else if len(pal) <= 16 {
-			e.cb = cbP4
+			cb = cbP4
 		} else {
-			e.cb = cbP8
+			cb = cbP8
 		}
 	} else {
 		switch m.ColorModel() {
 		case color.GrayModel:
-			e.cb = cbG8
+			cb = cbG8
 
 		case color.Gray16Model:
-			e.cb = cbG16
+			cb = cbG16
 
 		case color.RGBAModel, color.NRGBAModel, color.AlphaModel:
 			if opaque(m) {
-				e.cb = cbTC8
+				cb = cbTC8
 			} else {
-				e.cb = cbTCA8
+				cb = cbTCA8
 			}
 
 		default:
 			if opaque(m) {
-				e.cb = cbTC16
+				cb = cbTC16
 			} else {
-				e.cb = cbTCA16
+				cb = cbTCA16
 			}
 		}
 	}
+
+	bitsPerPixel := bitsPerPixelFor(cb)
+	rowSize, totalSize, err := rowBufferSize(int(mw), bitsPerPixel)
+	if err != nil {
+		return err
+	}
+
+	var e *encoder
+	if pool != nil {
+		buffer := pool.Get()
+		e = (*encoder)(buffer)
+	}
+	if e == nil {
+		e = &encoder{}
+	}
+	if pool != nil {
+		defer pool.Put((*EncoderBuffer)(e))
+	}
+
+	e.w = w
+	e.m = m
+	e.cb = cb
+	e.compression = level
+	e.bufferSize = bufferSize
 
 	_, e.err = io.WriteString(w, pngHeader)
 	e.writeIHDR()
@@ -864,7 +910,7 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 		e.writePLTEAndTRNS(pal)
 	}
 
-	e.writeIDATs()
+	e.writeIDATs(bitsPerPixel, rowSize, totalSize)
 	e.writeIEND()
 
 	return e.err
