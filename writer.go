@@ -112,7 +112,7 @@ func (e *encoder) writeChunk(b []byte, name string) {
 		return
 	}
 
-	n, ok := uint32FromInt(len(b))
+	n, ok := pngChunkLength(len(b))
 	if !ok {
 		e.err = UnsupportedError(name + " chunk is too large: " + strconv.Itoa(len(b)))
 
@@ -760,6 +760,15 @@ func uint32FromInt(value int) (uint32, bool) {
 	return uint32(unsigned), true
 }
 
+// pngChunkLength converts a slice length when it fits the PNG 31-bit limit.
+func pngChunkLength(size int) (uint32, bool) {
+	if size < 0 || uint64(size) > uint64(maxChunkLength) {
+		return 0, false
+	}
+
+	return uint32(size), true
+}
+
 // bitsPerPixelFor returns the PNG row bit depth for a selected color type.
 func bitsPerPixelFor(cb int) int {
 	switch cb {
@@ -835,6 +844,9 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 	}
 	if mw > 1<<31-1 || mh > 1<<31-1 {
 		return UnsupportedError("image dimensions exceed PNG limits")
+	}
+	if bufferSize > int(maxChunkLength) {
+		return UnsupportedError("IDAT buffer size exceeds PNG chunk limit")
 	}
 
 	var pal color.Palette

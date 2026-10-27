@@ -463,6 +463,43 @@ func TestUnknownChunkLengthUnderflow(t *testing.T) {
 	}
 }
 
+func TestOversizedIDATChunkLength(t *testing.T) {
+	ihdr := make([]byte, 13)
+	binary.BigEndian.PutUint32(ihdr[0:4], 1)
+	binary.BigEndian.PutUint32(ihdr[4:8], 1)
+	ihdr[8] = 8
+
+	prefix := append([]byte(pngHeader), pngChunk("IHDR", ihdr)...)
+	oversizedIDAT := []byte{0x80, 0x00, 0x00, 0x00, 'I', 'D', 'A', 'T'}
+
+	testCases := []struct {
+		name string
+		data []byte
+	}{
+		{
+			name: "initial",
+			data: append(append([]byte(nil), prefix...), oversizedIDAT...),
+		},
+		{
+			name: "next in IDAT chain",
+			data: append(
+				append(append([]byte(nil), prefix...), pngChunk("IDAT", nil)...),
+				oversizedIDAT...,
+			),
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := Decode(bytes.NewReader(tc.data))
+			var formatErr FormatError
+			if !errors.As(err, &formatErr) || !strings.Contains(err.Error(), "Bad chunk length: 2147483648") {
+				t.Fatalf("Decode error = %v, want oversized chunk length", err)
+			}
+		})
+	}
+}
+
 // TestPaletted8OutOfRangePixel checks the fallback color for an absent palette entry.
 func TestPaletted8OutOfRangePixel(t *testing.T) {
 	// IDAT contains a reference to a palette index that does not exist in the file.

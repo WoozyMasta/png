@@ -323,6 +323,37 @@ func TestRowBufferSizeBoundary(t *testing.T) {
 	}
 }
 
+func TestPNGChunkLengthBoundary(t *testing.T) {
+	limit := int(maxChunkLength)
+	if got, ok := pngChunkLength(limit); !ok || got != maxChunkLength {
+		t.Fatalf("pngChunkLength(%d) = %d, %t; want %d, true", limit, got, ok, maxChunkLength)
+	}
+	if strconv.IntSize == 64 {
+		if _, ok := pngChunkLength(limit + 1); ok {
+			t.Errorf("pngChunkLength(%d) accepted a length above the PNG limit", limit+1)
+		}
+	}
+}
+
+func TestAdvancedEncoderBufferSizeLimit(t *testing.T) {
+	if strconv.IntSize != 64 {
+		t.Skip("a BufferSize above the PNG chunk limit requires 64-bit int")
+	}
+
+	bufferSize := int64(maxChunkLength) + 1
+	img := image.NewGray(image.Rect(0, 0, 1, 1))
+	var output bytes.Buffer
+
+	err := (&AdvancedEncoder{BufferSize: int(bufferSize)}).Encode(&output, img)
+	var unsupported UnsupportedError
+	if !errors.As(err, &unsupported) {
+		t.Fatalf("Encode error = %v, want UnsupportedError", err)
+	}
+	if output.Len() != 0 {
+		t.Errorf("wrote %d bytes before rejecting BufferSize", output.Len())
+	}
+}
+
 // TestWriteRGBA checks round trips for transparent, opaque, and mixed-alpha images.
 func TestWriteRGBA(t *testing.T) {
 	const width, height = 640, 480

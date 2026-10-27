@@ -84,6 +84,9 @@ const (
 // pngHeader is the eight-byte signature that starts every PNG stream.
 const pngHeader = "\x89PNG\r\n\x1a\n"
 
+// maxChunkLength is the largest chunk payload allowed by the PNG specification.
+const maxChunkLength = uint32(1<<31 - 1)
+
 // interlacing defines Adam7 interlacing, with 7 passes of reduced images.
 // See https://www.w3.org/TR/PNG/#8Interlace
 var interlacing = []interlaceScan{
@@ -184,16 +187,15 @@ func (d *decoder) Read(p []byte) (int, error) {
 		if string(d.tmp[4:8]) != "IDAT" {
 			return 0, FormatError("not enough pixel data")
 		}
+		if err := validateChunkLength(d.idatLength); err != nil {
+			return 0, err
+		}
 
 		d.crc.Reset()
 
 		if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
 			return 0, err
 		}
-	}
-
-	if int(d.idatLength) < 0 {
-		return 0, UnsupportedError("IDAT chunk length overflow")
 	}
 
 	readLength := min(len(p), int(d.idatLength))
@@ -1109,6 +1111,10 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	}
 
 	length := binary.BigEndian.Uint32(d.tmp[:4])
+	if err := validateChunkLength(length); err != nil {
+		return err
+	}
+
 	d.crc.Reset()
 
 	if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
@@ -1182,10 +1188,6 @@ func (d *decoder) parseChunk(configOnly bool) error {
 		return d.parseIEND(length)
 	}
 
-	if length > 0x7fffffff {
-		return FormatError(fmt.Sprintf("Bad chunk length: %d", length))
-	}
-
 	// Ignore this chunk (of a known length).
 	var ignored [4096]byte
 
@@ -1205,6 +1207,15 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	}
 
 	return d.verifyChecksum()
+}
+
+// validateChunkLength rejects payload lengths that exceed the PNG chunk limit.
+func validateChunkLength(length uint32) error {
+	if length > maxChunkLength {
+		return FormatError(fmt.Sprintf("Bad chunk length: %d", length))
+	}
+
+	return nil
 }
 
 // verifyChecksum compares the stored checksum with the accumulated chunk CRC.

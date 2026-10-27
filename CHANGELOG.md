@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning][].
 
 ## Unreleased
 
+### Fixed
+
+* Encoder rejects dimensions beyond PNG limits before scanning pixels
+  or writing output, and checks row-buffer sizes to prevent integer overflow.
+* Decoder rejects chunks above PNG's 31-bit length limit
+  before reading their payload.
+  Encoder rejects oversized chunks and `AdvancedEncoder.BufferSize` values
+  beyond the same limit.
+
 ### Removed
 
 * Runtime SSSE3 detection no longer depends on `golang.org/x/sys`.
