@@ -23,6 +23,28 @@ type pool struct {
 	b *EncoderBuffer
 }
 
+// failingWriter returns an error after accepting limit bytes.
+type failingWriter struct {
+	limit   int   // maximum bytes accepted before failure
+	written int   // bytes accepted so far
+	err     error // returned after the limit
+}
+
+// Write accepts data up to the configured limit, then returns the configured error.
+func (w *failingWriter) Write(p []byte) (int, error) {
+	if w.written >= w.limit {
+		return 0, w.err
+	}
+
+	n := min(len(p), w.limit-w.written)
+	w.written += n
+	if n != len(p) {
+		return n, w.err
+	}
+
+	return n, nil
+}
+
 // dimensionTestImage exposes oversized bounds without allocating pixel data.
 type dimensionTestImage struct {
 	bounds  image.Rectangle
@@ -525,6 +547,58 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 	if got := maxIDATLen(pooled.Bytes()); got <= smallSize {
 		t.Errorf("largest IDAT chunk = %d, want > %d (BufferSize was not applied)", got, smallSize)
 	}
+
+	checkReleased := func() {
+		t.Helper()
+		buffer := (*encoder)(p.b)
+		if buffer.m != nil || buffer.w != nil || buffer.err != nil {
+			t.Error("pooled encoder retained per-call references")
+		}
+	}
+	checkReleased()
+
+	writeErr := errors.New("test write failure")
+	failed := &failingWriter{
+		limit: len(pngHeader) + 25,
+		err:   writeErr,
+	}
+	if err := (&AdvancedEncoder{
+		Encoder:    Encoder{BufferPool: &p},
+		BufferSize: smallSize,
+	}).Encode(failed, m); !errors.Is(err, writeErr) {
+		t.Fatalf("failed encode error = %v, want %v", err, writeErr)
+	}
+	checkReleased()
+
+	var recovered bytes.Buffer
+	if err := (&AdvancedEncoder{
+		Encoder:    Encoder{BufferPool: &p},
+		BufferSize: largeSize,
+	}).Encode(&recovered, m); err != nil {
+		t.Fatalf("encode after writer error: %v", err)
+	}
+	if !bytes.Equal(recovered.Bytes(), ref.Bytes()) {
+		t.Error("pooled encode after writer error differs from reference")
+	}
+	checkReleased()
+
+	var bestSpeed, bestSpeedRef bytes.Buffer
+	if err := (&AdvancedEncoder{
+		Encoder:    Encoder{BufferPool: &p, CompressionLevel: BestSpeed},
+		BufferSize: largeSize,
+	}).Encode(&bestSpeed, m); err != nil {
+		t.Fatalf("pooled encode after compression level change: %v", err)
+	}
+	if err := (&AdvancedEncoder{
+		Encoder:    Encoder{CompressionLevel: BestSpeed},
+		BufferSize: largeSize,
+	}).Encode(&bestSpeedRef, m); err != nil {
+		t.Fatalf("reference encode after compression level change: %v", err)
+	}
+	if !bytes.Equal(bestSpeed.Bytes(), bestSpeedRef.Bytes()) {
+		t.Error("pooled encode after compression level change differs from reference")
+	}
+	checkReleased()
 }
 
 // diff reports whether two images differ in dimensions or pixel colors.

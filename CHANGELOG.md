@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning][].
   before reading their payload.
   Encoder rejects oversized chunks and `AdvancedEncoder.BufferSize` values
   beyond the same limit.
+* Pooled encoder buffers no longer retain the source image, destination writer,
+  or write error after `Encode` returns; zlib finalization errors are returned.
 
 ### Removed
 

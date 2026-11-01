@@ -254,8 +254,6 @@ func (e *encoder) writeImage(
 		e.zw.Reset(w)
 	}
 
-	defer func() { _ = e.zw.Close() }()
-
 	// cr[*] and pr are the bytes for the current and previous row.
 	// cr[0] is unfiltered (or equivalently, filtered with the ftNone filter).
 	// cr[ft], for non-zero filter types ft, are buffers for transforming cr[0] under the
@@ -526,7 +524,7 @@ func (e *encoder) writeImage(
 		pr, cr[0] = cr[0], pr
 	}
 
-	return nil
+	return e.zw.Close()
 }
 
 // writeIDATs writes the compressed image data to one or more IDAT chunks.
@@ -906,7 +904,12 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 		e = &encoder{}
 	}
 	if pool != nil {
-		defer pool.Put((*EncoderBuffer)(e))
+		defer func() {
+			e.m = nil
+			e.w = nil
+			e.err = nil
+			pool.Put((*EncoderBuffer)(e))
+		}()
 	}
 
 	e.w = w
