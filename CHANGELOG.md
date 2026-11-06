@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning][].
 
 ## Unreleased
 
+### Changed
+
+* PNG decoding avoids a separate allocation for its CRC32 accumulator.
+
 ### Fixed
 
 * Encoder rejects dimensions beyond PNG limits before scanning pixels

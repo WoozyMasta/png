@@ -11,7 +11,6 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
-	"hash"
 	"hash/crc32"
 	"image"
 	"image/color"
@@ -124,7 +123,7 @@ type Decoder struct {
 type decoder struct {
 	r             io.Reader
 	img           image.Image
-	crc           hash.Hash32
+	crc           uint32
 	bufferPool    DecoderBufferPool
 	palette       color.Palette
 	width, height int
@@ -191,11 +190,7 @@ func (d *decoder) Read(p []byte) (int, error) {
 			return 0, err
 		}
 
-		d.crc.Reset()
-
-		if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
-			return 0, err
-		}
+		d.crc = crc32.Update(0, crc32.IEEETable, d.tmp[4:8])
 	}
 
 	readLength := min(len(p), int(d.idatLength))
@@ -206,9 +201,7 @@ func (d *decoder) Read(p []byte) (int, error) {
 		return 0, FormatError("invalid IDAT read count")
 	}
 
-	if _, crcErr := d.crc.Write(p[:n]); crcErr != nil {
-		return n, crcErr
-	}
+	d.crc = crc32.Update(d.crc, crc32.IEEETable, p[:n])
 
 	d.idatLength -= n32
 
@@ -225,9 +218,7 @@ func (d *decoder) parseIHDR(length uint32) error {
 		return err
 	}
 
-	if _, err := d.crc.Write(d.tmp[:13]); err != nil {
-		return err
-	}
+	d.crc = crc32.Update(d.crc, crc32.IEEETable, d.tmp[:13])
 
 	if d.tmp[10] != 0 {
 		return UnsupportedError("compression method")
@@ -350,9 +341,7 @@ func (d *decoder) parsePLTE(length uint32) error {
 		return err
 	}
 
-	if _, err := d.crc.Write(d.tmp[:n]); err != nil {
-		return err
-	}
+	d.crc = crc32.Update(d.crc, crc32.IEEETable, d.tmp[:n])
 
 	switch d.cb {
 	case cbP1, cbP2, cbP4, cbP8:
@@ -397,9 +386,7 @@ func (d *decoder) parsetRNS(length uint32) error {
 			return err
 		}
 
-		if _, err := d.crc.Write(d.tmp[:n]); err != nil {
-			return err
-		}
+		d.crc = crc32.Update(d.crc, crc32.IEEETable, d.tmp[:n])
 
 		copy(d.transparent[:], d.tmp[:length])
 
@@ -426,9 +413,7 @@ func (d *decoder) parsetRNS(length uint32) error {
 			return err
 		}
 
-		if _, err := d.crc.Write(d.tmp[:n]); err != nil {
-			return err
-		}
+		d.crc = crc32.Update(d.crc, crc32.IEEETable, d.tmp[:n])
 
 		copy(d.transparent[:], d.tmp[:length])
 
@@ -444,9 +429,7 @@ func (d *decoder) parsetRNS(length uint32) error {
 			return err
 		}
 
-		if _, err := d.crc.Write(d.tmp[:n]); err != nil {
-			return err
-		}
+		d.crc = crc32.Update(d.crc, crc32.IEEETable, d.tmp[:n])
 
 		if len(d.palette) < n {
 			d.palette = d.palette[:n]
@@ -1115,11 +1098,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 		return err
 	}
 
-	d.crc.Reset()
-
-	if _, err := d.crc.Write(d.tmp[4:8]); err != nil {
-		return err
-	}
+	d.crc = crc32.Update(0, crc32.IEEETable, d.tmp[4:8])
 
 	// Read the chunk data.
 	switch string(d.tmp[4:8]) {
@@ -1199,9 +1178,7 @@ func (d *decoder) parseChunk(configOnly bool) error {
 			return err
 		}
 
-		if _, err := d.crc.Write(ignored[:readLength]); err != nil {
-			return err
-		}
+		d.crc = crc32.Update(d.crc, crc32.IEEETable, ignored[:readLength])
 
 		length -= readLength
 	}
@@ -1224,7 +1201,7 @@ func (d *decoder) verifyChecksum() error {
 		return err
 	}
 
-	if binary.BigEndian.Uint32(d.tmp[:4]) != d.crc.Sum32() {
+	if binary.BigEndian.Uint32(d.tmp[:4]) != d.crc {
 		return FormatError("invalid checksum")
 	}
 
@@ -1258,7 +1235,6 @@ func Decode(r io.Reader) (image.Image, error) {
 func (d *Decoder) Decode(r io.Reader) (image.Image, error) {
 	dec := &decoder{
 		r:          r,
-		crc:        crc32.NewIEEE(),
 		bufferPool: d.BufferPool,
 	}
 	if err := dec.checkHeader(); err != nil {
@@ -1286,8 +1262,7 @@ func (d *Decoder) Decode(r io.Reader) (image.Image, error) {
 // decoding the entire image.
 func DecodeConfig(r io.Reader) (image.Config, error) {
 	d := &decoder{
-		r:   r,
-		crc: crc32.NewIEEE(),
+		r: r,
 	}
 	if err := d.checkHeader(); err != nil {
 		if errors.Is(err, io.EOF) {
