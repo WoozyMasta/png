@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning][].
 ### Changed
 
 * PNG decoding avoids a separate allocation for its CRC32 accumulator.
+* PNG Average-filter processing is faster during encode and decode.
 
 ### Fixed
 

@@ -46,7 +46,8 @@ func paeth(a, b, c uint8) uint8 {
 
 // average8 returns the floor of the average of two byte values.
 func average8(a, b byte) byte {
-	return (a >> 1) + (b >> 1) + (a & b & 1)
+	//nolint:gosec // G115: the average of two bytes cannot exceed 255.
+	return byte((uint16(a) + uint16(b)) >> 1)
 }
 
 // filterPaeth applies the Paeth filter to the cdat slice.
