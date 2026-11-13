@@ -601,6 +601,80 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 	checkReleased()
 }
 
+// TestEncoderBufferPoolAcrossFormats checks reuse after filtered and unfiltered encodes.
+func TestEncoderBufferPoolAcrossFormats(t *testing.T) {
+	paletted := &image.Paletted{
+		Pix:    []byte{0, 1, 1, 0},
+		Stride: 2,
+		Rect:   image.Rect(0, 0, 2, 2),
+		Palette: color.Palette{
+			color.RGBA{A: 0xff},
+			color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff},
+		},
+	}
+	rgba := &image.RGBA{
+		Pix: []byte{
+			0, 0, 0, 0xff, 0x28, 0, 0x14, 0xff,
+			0, 0x28, 0x14, 0xff, 0x28, 0x28, 0x28, 0xff,
+		},
+		Stride: 8,
+		Rect:   image.Rect(0, 0, 2, 2),
+	}
+
+	cases := []struct {
+		name     string
+		img      image.Image
+		level    CompressionLevel
+		rowSize  int
+		noFilter bool
+	}{
+		{name: "paletted", img: paletted, level: DefaultCompression, rowSize: 2, noFilter: true},
+		{name: "rgba", img: rgba, level: DefaultCompression},
+		{name: "no compression", img: rgba, level: NoCompression, rowSize: 7, noFilter: true},
+		{name: "rgba after no compression", img: rgba, level: DefaultCompression},
+	}
+
+	var p pool
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			var pooled, reference bytes.Buffer
+
+			if err := (&Encoder{
+				BufferPool:       &p,
+				CompressionLevel: test.level,
+			}).Encode(&pooled, test.img); err != nil {
+				t.Fatal(err)
+			}
+
+			if test.noFilter {
+				buffer := (*encoder)(p.b)
+				if len(buffer.buf) != test.rowSize {
+					t.Errorf("unfiltered scratch length = %d, want %d", len(buffer.buf), test.rowSize)
+				}
+
+				if buffer.pr != nil {
+					t.Error("unfiltered encode retained a previous-row slice")
+				}
+
+				for i := 1; i < len(buffer.cr); i++ {
+					if buffer.cr[i] != nil {
+						t.Errorf("unfiltered encode retained candidate row %d", i)
+					}
+				}
+			}
+
+			if err := (&Encoder{CompressionLevel: test.level}).Encode(&reference, test.img); err != nil {
+				t.Fatal(err)
+			}
+
+			if !bytes.Equal(pooled.Bytes(), reference.Bytes()) {
+				t.Error("pooled output differs from unpooled output")
+			}
+		})
+	}
+}
+
 // diff reports whether two images differ in dimensions or pixel colors.
 func diff(m0, m1 image.Image) error {
 	b0, b1 := m0.Bounds(), m1.Bounds()

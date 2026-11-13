@@ -258,26 +258,49 @@ func (e *encoder) writeImage(
 	// cr[0] is unfiltered (or equivalently, filtered with the ftNone filter).
 	// cr[ft], for non-zero filter types ft, are buffers for transforming cr[0] under the
 	// other PNG filter types. The +1 is for the per-row filter type, at cr[*][0].
-	//
-	// All nFilter candidate rows plus the previous row share a single backing allocation (e.buf),
-	// carved into (nFilter+1) equal slices, so one image costs one allocation here instead of six.
+	// Filtered images use one backing allocation for all candidate and previous rows.
+	// Images without filtering need only the current row.
 	b := m.Bounds()
-	if cap(e.buf) < totalSize {
-		e.buf = make([]uint8, totalSize)
-	} else {
-		e.buf = e.buf[:totalSize]
+	noFilter := level == zlib.NoCompression || cb == cbP8 || cb == cbP4 || cb == cbP2 || cb == cbP1
+	scratchSize := totalSize
+
+	if noFilter {
+		scratchSize = rowSize
 	}
 
-	for i := range e.cr {
-		e.cr[i] = e.buf[i*rowSize : (i+1)*rowSize : (i+1)*rowSize]
-		e.cr[i][0] = uint8(i)
+	if cap(e.buf) < scratchSize {
+		e.buf = make([]uint8, scratchSize)
+	} else {
+		e.buf = e.buf[:scratchSize]
+	}
+
+	var pr []byte
+
+	if noFilter {
+		e.cr[0] = e.buf[:rowSize:rowSize]
+		e.cr[0][0] = ftNone
+
+		for i := 1; i < len(e.cr); i++ {
+			e.cr[i] = nil
+		}
+
+		e.pr = nil
+
+		// Aliasing pr keeps the shared row rotation below a no-op without a per-row branch.
+		pr = e.cr[0]
+	} else {
+		for i := range e.cr {
+			e.cr[i] = e.buf[i*rowSize : (i+1)*rowSize : (i+1)*rowSize]
+			e.cr[i][0] = uint8(i)
+		}
+
+		e.pr = e.buf[nFilter*rowSize : (nFilter+1)*rowSize : (nFilter+1)*rowSize]
+		clear(e.pr)
+
+		pr = e.pr
 	}
 
 	cr := e.cr
-	e.pr = e.buf[nFilter*rowSize : (nFilter+1)*rowSize : (nFilter+1)*rowSize]
-	clear(e.pr)
-
-	pr := e.pr
 
 	gray, _ := m.(*image.Gray)
 	rgba, _ := m.(*image.RGBA)
@@ -508,7 +531,7 @@ func (e *encoder) writeImage(
 		// in larger files (see http://www.libpng.org/pub/png/book/chapter09.html).
 		f := ftNone
 
-		if level != zlib.NoCompression && cb != cbP8 && cb != cbP4 && cb != cbP2 && cb != cbP1 {
+		if !noFilter {
 			// Since we skip paletted images we don't have to worry about
 			// bitsPerPixel not being a multiple of 8
 			bpp := bitsPerPixel / 8
