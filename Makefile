@@ -6,10 +6,18 @@ VULNCHECK       ?= govulncheck
 VULNCHECK_SOFT  ?= 0
 BENCHSTAT       ?= benchstat
 BENCH_COUNT     ?= 6
-BENCH_REF       ?= bench_baseline.txt
 FUZZ_TIME       ?= 20s
 ASMGEN_REF      ?= ./internal/simd/asmgen
 ASMGEN_GO       = GOWORK=off $(GO) -C $(ASMGEN_REF)
+
+PNG_BENCH_IMPL ?= optimized
+ifeq ($(PNG_BENCH_IMPL),stdlib)
+BENCH_REF ?= bench_baseline_stdlib.txt
+else ifeq ($(PNG_BENCH_IMPL),optimized)
+BENCH_REF ?= bench_baseline.txt
+else
+$(error PNG_BENCH_IMPL must be stdlib or optimized)
+endif
 
 .NOTPARALLEL:
 
@@ -54,7 +62,7 @@ test-pure-race:
 
 bench:
 	@tmp=$$(mktemp); \
-	$(GO) test ./... -run=^$$ -bench 'Benchmark' -benchmem -count=$(BENCH_COUNT) | tee "$$tmp"; \
+	PNG_BENCH_IMPL=$(PNG_BENCH_IMPL) $(GO) test ./... -run=^$$ -bench 'Benchmark' -benchmem -count=$(BENCH_COUNT) | tee "$$tmp"; \
 	if [ -f "$(BENCH_REF)" ]; then \
 		$(BENCHSTAT) "$(BENCH_REF)" "$$tmp"; \
 	else \
@@ -67,6 +75,9 @@ bench-fast:
 
 bench-reset:
 	rm -f "$(BENCH_REF)"
+
+bench-plot:
+	python testdata/bench_plot.py
 
 .PHONY: fuzz
 

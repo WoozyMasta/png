@@ -5,6 +5,8 @@ Same format, fewer allocations, faster.
 
 ## What's faster
 
+![benchmarks](benchmarks.svg)
+
 ### Zlib
 
 `compress/zlib` replaced with [klauspost/compress/zlib]. Same stream format.

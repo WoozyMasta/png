@@ -190,6 +190,7 @@ $RECYCLE.BIN/
 bench_*.txt
 *.pprof
 
+!benchmarks.svg
 !testdata/**/*.png
 !testdata/**/*.jpeg
 !testdata/**/*.gif
