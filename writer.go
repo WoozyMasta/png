@@ -365,8 +365,6 @@ func (e *encoder) writeImage(
 			}
 
 		case cbP4, cbP2, cbP1:
-			pi := m.(image.PalettedImage)
-
 			var (
 				a uint8
 				c int
@@ -374,15 +372,31 @@ func (e *encoder) writeImage(
 
 			pixelsPerByte := 8 / bitsPerPixel
 
-			for x := b.Min.X; x < b.Max.X; x++ {
-				a = a<<uint(bitsPerPixel) | pi.ColorIndexAt(x, y)
-				c++
+			if paletted != nil {
+				offset := (y - b.Min.Y) * paletted.Stride
+				for _, index := range paletted.Pix[offset : offset+b.Dx()] {
+					a = a<<uint(bitsPerPixel) | index
+					c++
 
-				if c == pixelsPerByte {
-					cr[0][i] = a
-					i++
-					a = 0
-					c = 0
+					if c == pixelsPerByte {
+						cr[0][i] = a
+						i++
+						a = 0
+						c = 0
+					}
+				}
+			} else {
+				pi := m.(image.PalettedImage)
+				for x := b.Min.X; x < b.Max.X; x++ {
+					a = a<<uint(bitsPerPixel) | pi.ColorIndexAt(x, y)
+					c++
+
+					if c == pixelsPerByte {
+						cr[0][i] = a
+						i++
+						a = 0
+						c = 0
+					}
 				}
 			}
 
@@ -508,6 +522,42 @@ func (e *encoder) writeImage(
 				// exactly the PNG byte order.
 				offset := (y - b.Min.Y) * nrgba64.Stride
 				copy(cr[0][1:], nrgba64.Pix[offset:offset+b.Dx()*8])
+			} else if rgba64 != nil {
+				// image.RGBA64.Pix is premultiplied big-endian RGBA.
+				dst := cr[0][i:]
+				src := rgba64.Pix[rgba64.PixOffset(b.Min.X, y):rgba64.PixOffset(b.Max.X, y)]
+
+				for len(src) >= 8 {
+					d := (*[8]byte)(dst)
+					s := (*[8]byte)(src)
+					a := uint16(s[6])<<8 | uint16(s[7])
+
+					switch a {
+					case 0:
+						clear(d[:])
+
+					case 0xffff:
+						copy(d[:], s[:])
+
+					default:
+						// Match color.NRGBA64Model.Convert without per-pixel model conversion.
+						r := uint16(s[0])<<8 | uint16(s[1])
+						g := uint16(s[2])<<8 | uint16(s[3])
+						b := uint16(s[4])<<8 | uint16(s[5])
+
+						r = uint16((uint32(r) * 0xffff / uint32(a)) & 0xffff)
+						g = uint16((uint32(g) * 0xffff / uint32(a)) & 0xffff)
+						b = uint16((uint32(b) * 0xffff / uint32(a)) & 0xffff)
+
+						d[0], d[1] = byte(r>>8), byte(r&0xff)
+						d[2], d[3] = byte(g>>8), byte(g&0xff)
+						d[4], d[5] = byte(b>>8), byte(b&0xff)
+						d[6], d[7] = s[6], s[7]
+					}
+
+					dst = dst[8:]
+					src = src[8:]
+				}
 			} else {
 				// Convert from image.Image (which is alpha-premultiplied) to PNG's non-alpha-premultiplied.
 				for x := b.Min.X; x < b.Max.X; x++ {

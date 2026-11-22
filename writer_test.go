@@ -201,6 +201,18 @@ func TestWriterPaletted(t *testing.T) {
 				return
 			}
 
+			generic := struct{ image.PalettedImage }{PalettedImage: m0}
+
+			var fallback bytes.Buffer
+
+			if err := Encode(&fallback, generic); err != nil {
+				t.Fatal(err)
+			}
+
+			if !bytes.Equal(b.Bytes(), fallback.Bytes()) {
+				t.Fatal("paletted fast path differs from generic conversion")
+			}
+
 			const chunkFieldsLength = 12 // 4 bytes for length, name and crc
 
 			data := b.Bytes()
@@ -426,9 +438,9 @@ func TestWriteRGBA(t *testing.T) {
 }
 
 // TestRoundTrip16Bit exercises the 16-bit color paths
-// (Gray16, RGBA64 opaque -> cbTC16, NRGBA64 with alpha -> cbTCA16)
+// (Gray16, RGBA64 opaque and partial alpha, NRGBA64 with alpha)
 // on generated images with odd dimensions, so row lengths are not a multiple of any vector width.
-// It locks the encode/decode byte invariants that the 16-bit fast paths rely on.
+// It locks round-trip invariants and compares partial-alpha RGBA64 encoding to the generic path.
 func TestRoundTrip16Bit(t *testing.T) {
 	const w, h = 17, 13
 
@@ -468,6 +480,54 @@ func TestRoundTrip16Bit(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("RGBA64 partial alpha", func(t *testing.T) {
+		parentBounds := image.Rect(2, 3, 6, 5)
+		parent := image.NewRGBA64(parentBounds)
+		pixels := [...]color.RGBA64{
+			{R: 0x1000, G: 0x2000, B: 0x3000, A: 0xffff},
+			{R: 0x1234, G: 0x5678, B: 0x9abc},
+			{R: 0x1234, G: 0x5678, B: 0x9abc, A: 0xffff},
+			{R: 0x1000, G: 0x3000, B: 0x7fff, A: 0x7fff},
+			{R: 0x1000, G: 0x2000, B: 0x3000, A: 0xffff},
+			{R: 0x100, G: 0x180, B: 0x200, A: 0x200},
+			{A: 0},
+			{R: 0x1fff, G: 0x4000, B: 0x7fff, A: 0x7fff},
+		}
+
+		for i, pixel := range pixels {
+			x := parentBounds.Min.X + i%parentBounds.Dx()
+			y := parentBounds.Min.Y + i/parentBounds.Dx()
+			parent.SetRGBA64(x, y, pixel)
+		}
+
+		subBounds := image.Rect(3, 3, 6, 5)
+		img := parent.SubImage(subBounds).(*image.RGBA64)
+
+		generic := struct{ image.Image }{Image: img}
+
+		for _, level := range [...]CompressionLevel{
+			NoCompression,
+			BestSpeed,
+			DefaultCompression,
+			HuffmanOnly,
+			BestCompression,
+		} {
+			var direct, fallback bytes.Buffer
+
+			if err := (&Encoder{CompressionLevel: level}).Encode(&direct, img); err != nil {
+				t.Fatalf("direct encode at level %d: %v", level, err)
+			}
+
+			if err := (&Encoder{CompressionLevel: level}).Encode(&fallback, generic); err != nil {
+				t.Fatalf("generic encode at level %d: %v", level, err)
+			}
+
+			if !bytes.Equal(direct.Bytes(), fallback.Bytes()) {
+				t.Errorf("RGBA64 fast path differs from generic conversion at level %d", level)
+			}
+		}
+	})
 }
 
 // Get returns the encoder buffer retained from the previous encode.

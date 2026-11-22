@@ -238,6 +238,16 @@ func BenchmarkEncodeRGBA64(b *testing.B) {
 	benchmarkEncodeImage(b, img)
 }
 
+// BenchmarkEncodeRGBA64Alpha measures encoding of premultiplied RGBA64 pixels with mixed alpha.
+func BenchmarkEncodeRGBA64Alpha(b *testing.B) {
+	img := benchmarkRGBA64Alpha()
+	if img.Opaque() {
+		b.Fatal("expected image not to be opaque")
+	}
+
+	benchmarkEncodeImage(b, img)
+}
+
 // BenchmarkEncodeNRGBA64 measures encoding throughput for a non-opaque NRGBA64 image.
 func BenchmarkEncodeNRGBA64(b *testing.B) {
 	const width, height = 640, 480
@@ -381,6 +391,43 @@ func benchmarkGray() *image.Gray {
 	for y := range height {
 		for x := range width {
 			img.Pix[y*img.Stride+x] = uint8((x*13 + y*7 + (x/16+y/8)*23) & 0xff)
+		}
+	}
+
+	return img
+}
+
+// benchmarkRGBA64Alpha returns a deterministic premultiplied RGBA64 image with mixed alpha.
+func benchmarkRGBA64Alpha() *image.RGBA64 {
+	const width, height = 640, 480
+
+	img := image.NewRGBA64(image.Rect(0, 0, width, height))
+
+	for y := range height {
+		for x := range width {
+			var alpha uint16
+
+			switch (x/16 + y/8) % 4 {
+			case 0:
+				alpha = 0
+
+			case 1:
+				alpha = 0xffff
+
+			default:
+				alpha = uint16((0x1000 + (x*97+y*53)%0xefff) & 0xffff)
+			}
+
+			r := uint16((x*97 + y*17) & 0xffff)
+			g := uint16((x*31 + y*131) & 0xffff)
+			b := uint16((x*71 + y*43) & 0xffff)
+
+			img.SetRGBA64(x, y, color.RGBA64{
+				R: uint16((uint32(r) * uint32(alpha) / 0xffff) & 0xffff),
+				G: uint16((uint32(g) * uint32(alpha) / 0xffff) & 0xffff),
+				B: uint16((uint32(b) * uint32(alpha) / 0xffff) & 0xffff),
+				A: alpha,
+			})
 		}
 	}
 
