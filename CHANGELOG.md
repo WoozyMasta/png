@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning][].
 
 ### Changed
 
+* Encoder default compression and invalid-level fallback now use zlib level 6;
+  explicitly setting `CompressionLevel(5)` retains the previous default level.
 * PNG decoding avoids a separate allocation for its CRC32 accumulator.
 * PNG Average-filter processing is faster during encode and decode.
 * Paletted and uncompressed PNG encoding uses less temporary memory.

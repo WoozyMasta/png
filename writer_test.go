@@ -256,6 +256,23 @@ func TestWriterPaletted(t *testing.T) {
 
 // TestWriterLevels checks compression levels and decodability of their output.
 func TestWriterLevels(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		level CompressionLevel
+		want  int
+	}{
+		{name: "default", level: DefaultCompression, want: defaultCompressionLevel},
+		{name: "previous default", level: CompressionLevel(5), want: 5},
+		{name: "invalid high", level: CompressionLevel(10), want: defaultCompressionLevel},
+		{name: "invalid low", level: CompressionLevel(-5), want: defaultCompressionLevel},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := levelToZlib(tc.level); got != tc.want {
+				t.Errorf("levelToZlib(%d) = %d, want %d", tc.level, got, tc.want)
+			}
+		})
+	}
+
 	m := image.NewNRGBA(image.Rect(0, 0, 100, 100))
 
 	var b1, b2 bytes.Buffer

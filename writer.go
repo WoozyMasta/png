@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	// DefaultCompression uses the default compression algorithm (medium speed, medium output).
+	// DefaultCompression uses zlib level 6 (medium speed, medium output).
 	DefaultCompression CompressionLevel = 0
 	// NoCompression uses no compression (fastest encode, largest output).
 	NoCompression CompressionLevel = -1
@@ -28,6 +28,9 @@ const (
 	BestCompression CompressionLevel = -3
 	// HuffmanOnly uses only Huffman encoding (no LZ); fastest encode, larger output.
 	HuffmanOnly CompressionLevel = -4
+
+	// defaultCompressionLevel is the explicit zlib level used for default and invalid values.
+	defaultCompressionLevel = 6
 )
 
 // Encoder configures encoding PNG images.
@@ -87,6 +90,7 @@ type encoder struct {
 
 // CompressionLevel indicates the compression level.
 // Use the named constants or a numeric zlib level 1-9 (1=fast, 9=best).
+// DefaultCompression selects zlib level 6; CompressionLevel(5) selects the previous default level.
 type CompressionLevel int
 
 // opaquer is implemented by images that can report whether all pixels are opaque.
@@ -790,11 +794,11 @@ func filter(cr *[nFilter][]byte, pr []byte, bpp int) int {
 }
 
 // levelToZlib maps a CompressionLevel to its zlib equivalent.
-// Zero and invalid values use zlib's default compression level.
+// Zero and invalid values use the package's explicit default compression level.
 func levelToZlib(l CompressionLevel) int {
 	switch l {
 	case DefaultCompression:
-		return zlib.DefaultCompression
+		return defaultCompressionLevel
 
 	case NoCompression:
 		return zlib.NoCompression
@@ -813,7 +817,7 @@ func levelToZlib(l CompressionLevel) int {
 			return int(l)
 		}
 
-		return zlib.DefaultCompression
+		return defaultCompressionLevel
 	}
 }
 
