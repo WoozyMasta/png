@@ -1,100 +1,462 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="602" viewBox="0 0 1040 602" role="img" aria-labelledby="title desc">
-<title id="title">PNG speedup over Go image/png</title>
-<desc id="desc">Median standard library runtime divided by optimized runtime. Higher values are faster.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1134" viewBox="0 0 1120 1134" role="img" aria-labelledby="title desc">
+<title id="title">PNG performance vs Go image/png</title>
+<desc id="desc">Median runtime speedup and resource deltas relative to Go image/png. Thick bars show speedup; thin bars show changes in allocations, allocated bytes and encoded PNG size.</desc>
 <g font-family="Arial, Helvetica, sans-serif">
-<text x="28" y="39" font-size="26" fill="#7a7a7a" font-weight="700" text-anchor="start">PNG performance vs Go image/png</text>
-<text x="28" y="65" font-size="15" fill="#707b84" font-weight="400" text-anchor="start">Speedup from median runtime  ·  higher is better</text>
-<text x="1012" y="42" font-size="34" fill="#5b7e90" font-weight="700" text-anchor="end">1.47×</text>
-<text x="1012" y="66" font-size="13" fill="#707b84" font-weight="400" text-anchor="end">overall geomean</text>
-<line x1="28.00" y1="85.00" x2="1012.00" y2="85.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="28" y="119" font-size="22" fill="#7a7a7a" font-weight="700" text-anchor="start">Decode</text>
-<text x="498" y="119" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.64× geomean</text>
-<line x1="165.00" y1="162.00" x2="165.00" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="165.0" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">0×</text>
-<line x1="212.33" y1="162.00" x2="212.33" y2="524.00" stroke="#7a848d" stroke-width="1.6" stroke-dasharray="4 4"/>
-<text x="212.33333333333334" y="151" font-size="11" fill="#707b84" font-weight="700" text-anchor="middle">1×</text>
-<line x1="259.67" y1="162.00" x2="259.67" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="259.6666666666667" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">2×</text>
-<line x1="307.00" y1="162.00" x2="307.00" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="307.0" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">3×</text>
-<line x1="354.33" y1="162.00" x2="354.33" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="354.33333333333337" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">4×</text>
-<line x1="401.67" y1="162.00" x2="401.67" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="401.66666666666663" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">5×</text>
-<line x1="449.00" y1="162.00" x2="449.00" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="449.0" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">6×</text>
-<text x="28" y="193" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Gray16</text>
-<rect x="165.00" y="179.00" width="249.26" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="193" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">5.27×</text>
-<text x="28" y="228" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">RGB</text>
-<rect x="165.00" y="214.00" width="80.36" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="228" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.70×</text>
-<text x="28" y="263" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Paletted</text>
-<rect x="165.00" y="249.00" width="77.15" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="263" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.63×</text>
-<text x="28" y="298" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">NRGBA gradient</text>
-<rect x="165.00" y="284.00" width="71.23" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="298" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.50×</text>
-<text x="28" y="333" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">NRGBA opaque</text>
-<rect x="165.00" y="319.00" width="70.79" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="333" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.50×</text>
-<text x="28" y="368" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Interlaced</text>
-<rect x="165.00" y="354.00" width="68.43" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="368" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.45×</text>
-<text x="28" y="403" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Gray</text>
-<rect x="165.00" y="389.00" width="61.62" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="403" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.30×</text>
-<text x="28" y="438" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">NRGBA64</text>
-<rect x="165.00" y="424.00" width="58.45" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="438" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.23×</text>
-<text x="28" y="473" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">RGBA64</text>
-<rect x="165.00" y="459.00" width="54.32" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="498" y="473" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.15×</text>
-<line x1="212.33" y1="162.00" x2="212.33" y2="524.00" stroke="#7a848d" stroke-width="1.6" stroke-dasharray="4 4"/>
-<text x="534" y="119" font-size="22" fill="#7a7a7a" font-weight="700" text-anchor="start">Encode</text>
-<text x="1004" y="119" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.34× geomean</text>
-<line x1="671.00" y1="162.00" x2="671.00" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="671.0" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">0×</text>
-<line x1="765.67" y1="162.00" x2="765.67" y2="524.00" stroke="#7a848d" stroke-width="1.6" stroke-dasharray="4 4"/>
-<text x="765.6666666666666" y="151" font-size="11" fill="#707b84" font-weight="700" text-anchor="middle">1×</text>
-<line x1="860.33" y1="162.00" x2="860.33" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="860.3333333333334" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">2×</text>
-<line x1="955.00" y1="162.00" x2="955.00" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="955.0" y="151" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">3×</text>
-<text x="534" y="193" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Gray16</text>
-<rect x="671.00" y="179.00" width="230.28" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="193" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">2.43×</text>
-<text x="534" y="228" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">RGBA64</text>
-<rect x="671.00" y="214.00" width="141.69" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="228" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.50×</text>
-<text x="534" y="263" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">NRGBA64</text>
-<rect x="671.00" y="249.00" width="135.05" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="263" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.43×</text>
-<text x="534" y="298" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Gray (pool)</text>
-<rect x="671.00" y="284.00" width="133.93" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="298" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.41×</text>
-<text x="534" y="333" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">NRGBA opaque</text>
-<rect x="671.00" y="319.00" width="126.38" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="333" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.34×</text>
-<text x="534" y="368" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">NRGBA</text>
-<rect x="671.00" y="354.00" width="115.52" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="368" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.22×</text>
-<text x="534" y="403" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Gray</text>
-<rect x="671.00" y="389.00" width="114.47" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="403" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.21×</text>
-<text x="534" y="438" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">RGBA</text>
-<rect x="671.00" y="424.00" width="103.51" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="438" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.09×</text>
-<text x="534" y="473" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">Paletted</text>
-<rect x="671.00" y="459.00" width="101.67" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="473" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.07×</text>
-<text x="534" y="508" font-size="14" fill="#7a7a7a" font-weight="400" text-anchor="start">RGBA opaque</text>
-<rect x="671.00" y="494.00" width="100.64" height="18.00" rx="3" fill="#5b7e90"/>
-<text x="1004" y="508" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.06×</text>
-<line x1="765.67" y1="162.00" x2="765.67" y2="524.00" stroke="#7a848d" stroke-width="1.6" stroke-dasharray="4 4"/>
-<line x1="520.00" y1="101.00" x2="520.00" y2="524.00" stroke="#a0a7ae" stroke-width="1" />
-<line x1="28.00" y1="537.00" x2="1012.00" y2="537.00" stroke="#a0a7ae" stroke-width="1" />
-<text x="28" y="558" font-size="13" fill="#707b84" font-weight="400" text-anchor="start">Dashed line: stdlib parity (1×). Each panel has its own linear scale.</text>
-<text x="1012" y="558" font-size="12" fill="#707b84" font-weight="400" text-anchor="end">Median ratios; see benchstat for significance.</text>
-<text x="28" y="581" font-size="12" fill="#707b84" font-weight="400" text-anchor="start">AMD Ryzen 9 5950X · amd64</text>
+<text x="28.00" y="39.00" font-size="26" fill="#7a7a7a" font-weight="700" text-anchor="start">PNG performance vs Go image/png</text>
+<text x="28.00" y="65.00" font-size="14" fill="#707b84" font-weight="400" text-anchor="start">Median speedup · resource changes relative to stdlib</text>
+<text x="1092.00" y="42.00" font-size="34" fill="#5b7e90" font-weight="700" text-anchor="end">1.57×</text>
+<text x="1092.00" y="65.00" font-size="13" fill="#707b84" font-weight="400" text-anchor="end">overall geomean</text>
+<line x1="28.00" y1="85.00" x2="1092.00" y2="85.00" stroke="#a0a7ae" stroke-width="1"/>
+<text x="28.00" y="119.00" font-size="22" fill="#7a7a7a" font-weight="700" text-anchor="start">Decode</text>
+<text x="544.00" y="119.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.56× geomean</text>
+<text x="178.00" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">0×</text>
+<text x="228.33" y="151.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="middle">1×</text>
+<text x="278.67" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">2×</text>
+<text x="329.00" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">3×</text>
+<text x="379.33" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">4×</text>
+<text x="429.67" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">5×</text>
+<text x="480.00" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">6×</text>
+<text x="28.00" y="188.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Gray16</text>
+<text x="28.00" y="206.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">93.1 → 503.6</text>
+<text x="28.00" y="219.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="174.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="174.00" width="271.60" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="172.00" x2="228.33" y2="193.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="188.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">5.40×</text>
+<text x="178.00" y="208.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="204.00" x2="370.00" y2="204.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="199.00" x2="309.00" y2="209.00" stroke="#707b84" stroke-width="1"/>
+<rect x="292.58" y="201.00" width="16.42" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="208.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-26.9%</text>
+<text x="544.00" y="208.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">26 → 19</text>
+<text x="178.00" y="222.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="218.00" x2="370.00" y2="218.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="213.00" x2="309.00" y2="223.00" stroke="#707b84" stroke-width="1"/>
+<rect x="308.76" y="215.00" width="0.24" height="6.00" rx="0.11786793237877385" fill="#45836c" opacity="1"/>
+<text x="380.00" y="222.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.4%</text>
+<line x1="28.00" y1="246.00" x2="544.00" y2="246.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="267.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">RGBA64</text>
+<text x="28.00" y="285.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">29.6 → 47.1</text>
+<text x="28.00" y="298.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="253.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="253.00" width="80.20" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="251.00" x2="228.33" y2="272.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="267.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.59×</text>
+<text x="178.00" y="287.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="283.00" x2="370.00" y2="283.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="278.00" x2="309.00" y2="288.00" stroke="#707b84" stroke-width="1"/>
+<rect x="281.27" y="280.00" width="27.73" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="287.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-45.5%</text>
+<text x="544.00" y="287.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">33 → 18</text>
+<text x="178.00" y="301.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="297.00" x2="370.00" y2="297.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="292.00" x2="309.00" y2="302.00" stroke="#707b84" stroke-width="1"/>
+<rect x="308.93" y="294.00" width="0.07" height="6.00" rx="0.03258828498487498" fill="#45836c" opacity="1"/>
+<text x="380.00" y="301.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.1%</text>
+<line x1="28.00" y1="325.00" x2="544.00" y2="325.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="346.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">NRGBA64</text>
+<text x="28.00" y="364.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">24.7 → 38.5</text>
+<text x="28.00" y="377.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="332.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="332.00" width="78.54" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="330.00" x2="228.33" y2="351.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="346.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.56×</text>
+<text x="178.00" y="366.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="362.00" x2="370.00" y2="362.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="357.00" x2="309.00" y2="367.00" stroke="#707b84" stroke-width="1"/>
+<rect x="255.16" y="359.00" width="53.84" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="366.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-88.3%</text>
+<text x="544.00" y="366.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">196 → 23</text>
+<text x="178.00" y="380.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="376.00" x2="370.00" y2="376.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="371.00" x2="309.00" y2="381.00" stroke="#707b84" stroke-width="1"/>
+<rect x="308.82" y="373.00" width="0.18" height="6.00" rx="0.08977641628619548" fill="#45836c" opacity="1"/>
+<text x="380.00" y="380.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.3%</text>
+<line x1="28.00" y1="404.00" x2="544.00" y2="404.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="425.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Interlaced</text>
+<text x="28.00" y="443.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">35.7 → 52.1</text>
+<text x="28.00" y="456.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="411.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="411.00" width="73.40" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="409.00" x2="228.33" y2="430.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="425.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.46×</text>
+<text x="178.00" y="445.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="441.00" x2="370.00" y2="441.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="436.00" x2="309.00" y2="446.00" stroke="#707b84" stroke-width="1"/>
+<rect x="286.47" y="438.00" width="22.53" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="445.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-36.9%</text>
+<text x="544.00" y="445.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">268 → 169</text>
+<text x="178.00" y="459.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="455.00" x2="370.00" y2="455.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="450.00" x2="309.00" y2="460.00" stroke="#707b84" stroke-width="1"/>
+<rect x="307.34" y="452.00" width="1.66" height="6.00" rx="0.8313811119482892" fill="#45836c" opacity="1"/>
+<text x="380.00" y="459.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-2.7%</text>
+<line x1="28.00" y1="483.00" x2="544.00" y2="483.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="504.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">RGB</text>
+<text x="28.00" y="522.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">56.4 → 78.7</text>
+<text x="28.00" y="535.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="490.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="490.00" width="70.18" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="488.00" x2="228.33" y2="509.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="504.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.39×</text>
+<text x="178.00" y="524.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="520.00" x2="370.00" y2="520.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="515.00" x2="309.00" y2="525.00" stroke="#707b84" stroke-width="1"/>
+<rect x="290.35" y="517.00" width="18.65" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="524.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-30.6%</text>
+<text x="544.00" y="524.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">157 → 109</text>
+<text x="178.00" y="538.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="534.00" x2="370.00" y2="534.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="529.00" x2="309.00" y2="539.00" stroke="#707b84" stroke-width="1"/>
+<rect x="306.70" y="531.00" width="2.30" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="538.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-3.8%</text>
+<line x1="28.00" y1="562.00" x2="544.00" y2="562.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="583.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Paletted</text>
+<text x="28.00" y="601.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">300.1 → 367.9</text>
+<text x="28.00" y="614.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="569.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="569.00" width="61.78" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="567.00" x2="228.33" y2="588.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="583.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.23×</text>
+<text x="178.00" y="603.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="599.00" x2="370.00" y2="599.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="594.00" x2="309.00" y2="604.00" stroke="#707b84" stroke-width="1"/>
+<rect x="309.00" y="596.00" width="0.20" height="6.00" rx="0.09870550161812519" fill="#a2686d" opacity="1"/>
+<text x="380.00" y="603.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+0.3%</text>
+<text x="544.00" y="603.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">309 → 310</text>
+<text x="178.00" y="617.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="613.00" x2="370.00" y2="613.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="608.00" x2="309.00" y2="618.00" stroke="#707b84" stroke-width="1"/>
+<rect x="307.47" y="610.00" width="1.53" height="6.00" rx="0.7643442025818106" fill="#45836c" opacity="1"/>
+<text x="380.00" y="617.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-2.5%</text>
+<line x1="28.00" y1="641.00" x2="544.00" y2="641.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="662.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">NRGBA opaque</text>
+<text x="28.00" y="680.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">56.8 → 68.2</text>
+<text x="28.00" y="693.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="648.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="648.00" width="60.42" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="646.00" x2="228.33" y2="667.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="662.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.20×</text>
+<text x="178.00" y="682.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="678.00" x2="370.00" y2="678.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="673.00" x2="309.00" y2="683.00" stroke="#707b84" stroke-width="1"/>
+<rect x="290.14" y="675.00" width="18.86" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="682.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-30.9%</text>
+<text x="544.00" y="682.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">152 → 105</text>
+<text x="178.00" y="696.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="692.00" x2="370.00" y2="692.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="687.00" x2="309.00" y2="697.00" stroke="#707b84" stroke-width="1"/>
+<rect x="306.38" y="689.00" width="2.62" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="696.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-4.3%</text>
+<line x1="28.00" y1="720.00" x2="544.00" y2="720.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="741.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">NRGBA gradient</text>
+<text x="28.00" y="759.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">46.5 → 54.7</text>
+<text x="28.00" y="772.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="727.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="727.00" width="59.23" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="725.00" x2="228.33" y2="746.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="741.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.18×</text>
+<text x="178.00" y="761.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="757.00" x2="370.00" y2="757.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="752.00" x2="309.00" y2="762.00" stroke="#707b84" stroke-width="1"/>
+<rect x="281.42" y="754.00" width="27.58" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="761.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-45.2%</text>
+<text x="544.00" y="761.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">188 → 103</text>
+<text x="178.00" y="775.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="771.00" x2="370.00" y2="771.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="766.00" x2="309.00" y2="776.00" stroke="#707b84" stroke-width="1"/>
+<rect x="305.75" y="768.00" width="3.25" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="775.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-5.3%</text>
+<line x1="28.00" y1="799.00" x2="544.00" y2="799.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="28.00" y="820.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Gray</text>
+<text x="28.00" y="838.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">191.6 → 217.6</text>
+<text x="28.00" y="851.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="178.00" y="806.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="178.00" y="806.00" width="57.16" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="228.33" y1="804.00" x2="228.33" y2="825.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="544.00" y="820.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.14×</text>
+<text x="178.00" y="840.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="248.00" y1="836.00" x2="370.00" y2="836.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="831.00" x2="309.00" y2="841.00" stroke="#707b84" stroke-width="1"/>
+<rect x="288.67" y="833.00" width="20.33" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="840.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-33.3%</text>
+<text x="544.00" y="840.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">102 → 68</text>
+<text x="178.00" y="854.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="248.00" y1="850.00" x2="370.00" y2="850.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="309.00" y1="845.00" x2="309.00" y2="855.00" stroke="#707b84" stroke-width="1"/>
+<rect x="305.94" y="847.00" width="3.06" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="380.00" y="854.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-5.0%</text>
+<line x1="28.00" y1="878.00" x2="544.00" y2="878.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="119.00" font-size="22" fill="#7a7a7a" font-weight="700" text-anchor="start">Encode</text>
+<text x="1092.00" y="119.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.57× geomean</text>
+<text x="726.00" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">0×</text>
+<text x="776.33" y="151.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="middle">1×</text>
+<text x="826.67" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">2×</text>
+<text x="877.00" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">3×</text>
+<text x="927.33" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">4×</text>
+<text x="977.67" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">5×</text>
+<text x="1028.00" y="151.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="middle">6×</text>
+<text x="576.00" y="188.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Paletted</text>
+<text x="576.00" y="206.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">137.7 → 506.0</text>
+<text x="576.00" y="219.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="174.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="174.00" width="185.07" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="172.00" x2="776.33" y2="193.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="188.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">3.68×</text>
+<text x="726.00" y="208.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="204.00" x2="918.00" y2="204.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="199.00" x2="857.00" y2="209.00" stroke="#707b84" stroke-width="1"/>
+<rect x="843.93" y="201.00" width="13.07" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="208.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-21.4%</text>
+<text x="1092.00" y="208.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">28 → 22</text>
+<text x="726.00" y="222.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="218.00" x2="918.00" y2="218.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="213.00" x2="857.00" y2="223.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="215.00" width="0.77" height="6.00" rx="0.3831804562184429" fill="#a2686d" opacity="1"/>
+<text x="928.00" y="222.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+1.3%</text>
+<text x="726.00" y="236.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="232.00" x2="918.00" y2="232.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="227.00" x2="857.00" y2="237.00" stroke="#707b84" stroke-width="1"/>
+<text x="928.00" y="236.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="start">0.0%</text>
+<line x1="576.00" y1="246.00" x2="1092.00" y2="246.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="267.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Gray16</text>
+<text x="576.00" y="285.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">36.4 → 95.1</text>
+<text x="576.00" y="298.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="253.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="253.00" width="131.47" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="251.00" x2="776.33" y2="272.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="267.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">2.61×</text>
+<text x="726.00" y="287.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="283.00" x2="918.00" y2="283.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="278.00" x2="857.00" y2="288.00" stroke="#707b84" stroke-width="1"/>
+<rect x="796.00" y="280.00" width="61.00" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="287.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-99.99%</text>
+<text x="1092.00" y="287.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">306 264 → 19</text>
+<text x="726.00" y="301.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="297.00" x2="918.00" y2="297.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="292.00" x2="857.00" y2="302.00" stroke="#707b84" stroke-width="1"/>
+<rect x="835.92" y="294.00" width="21.08" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="301.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-34.6%</text>
+<text x="726.00" y="315.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="311.00" x2="918.00" y2="311.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="306.00" x2="857.00" y2="316.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.96" y="308.00" width="0.04" height="6.00" rx="0.020013123359578888" fill="#45836c" opacity="1"/>
+<text x="928.00" y="315.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.1%</text>
+<line x1="576.00" y1="325.00" x2="1092.00" y2="325.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="346.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">RGBA64</text>
+<text x="576.00" y="364.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">15.4 → 25.4</text>
+<text x="576.00" y="377.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="332.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="332.00" width="83.26" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="330.00" x2="776.33" y2="351.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="346.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.65×</text>
+<text x="726.00" y="366.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="362.00" x2="918.00" y2="362.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="357.00" x2="857.00" y2="367.00" stroke="#707b84" stroke-width="1"/>
+<rect x="796.00" y="359.00" width="61.00" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="366.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-99.99%</text>
+<text x="1092.00" y="366.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">307 225 → 19</text>
+<text x="726.00" y="380.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="376.00" x2="918.00" y2="376.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="371.00" x2="857.00" y2="381.00" stroke="#707b84" stroke-width="1"/>
+<rect x="815.51" y="373.00" width="41.49" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="380.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-68.0%</text>
+<text x="726.00" y="394.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="390.00" x2="918.00" y2="390.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="385.00" x2="857.00" y2="395.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.98" y="387.00" width="0.02" height="6.00" rx="0.009416694233102041" fill="#45836c" opacity="1"/>
+<text x="928.00" y="394.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.03%</text>
+<line x1="576.00" y1="404.00" x2="1092.00" y2="404.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="425.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">NRGBA64</text>
+<text x="576.00" y="443.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">11.3 → 18.1</text>
+<text x="576.00" y="456.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="411.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="411.00" width="80.74" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="409.00" x2="776.33" y2="430.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="425.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.60×</text>
+<text x="726.00" y="445.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="441.00" x2="918.00" y2="441.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="436.00" x2="857.00" y2="446.00" stroke="#707b84" stroke-width="1"/>
+<rect x="796.00" y="438.00" width="61.00" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="445.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-99.99%</text>
+<text x="1092.00" y="445.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">307 225 → 19</text>
+<text x="726.00" y="459.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="455.00" x2="918.00" y2="455.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="450.00" x2="857.00" y2="460.00" stroke="#707b84" stroke-width="1"/>
+<rect x="815.61" y="452.00" width="41.39" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="459.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-67.9%</text>
+<text x="726.00" y="473.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="469.00" x2="918.00" y2="469.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="464.00" x2="857.00" y2="474.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.99" y="466.00" width="0.01" height="6.00" rx="0.0039284823017041726" fill="#45836c" opacity="1"/>
+<text x="928.00" y="473.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.01%</text>
+<line x1="576.00" y1="483.00" x2="1092.00" y2="483.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="504.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">RGBA64 alpha</text>
+<text x="576.00" y="522.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">7.2 → 10.9</text>
+<text x="576.00" y="535.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="490.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="490.00" width="76.25" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="488.00" x2="776.33" y2="509.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="504.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.51×</text>
+<text x="726.00" y="524.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="520.00" x2="918.00" y2="520.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="515.00" x2="857.00" y2="525.00" stroke="#707b84" stroke-width="1"/>
+<rect x="796.00" y="517.00" width="61.00" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="524.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-99.996%</text>
+<text x="1092.00" y="524.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">537 625 → 19</text>
+<text x="726.00" y="538.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="534.00" x2="918.00" y2="534.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="529.00" x2="857.00" y2="539.00" stroke="#707b84" stroke-width="1"/>
+<rect x="808.97" y="531.00" width="48.03" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="538.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-78.7%</text>
+<text x="726.00" y="552.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="548.00" x2="918.00" y2="548.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="543.00" x2="857.00" y2="553.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="545.00" width="0.00" height="6.00" rx="0.001949520210292932" fill="#45836c" opacity="1"/>
+<text x="928.00" y="552.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.01%</text>
+<line x1="576.00" y1="562.00" x2="1092.00" y2="562.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="583.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Gray (pool)</text>
+<text x="576.00" y="601.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">133.3 → 172.7</text>
+<text x="576.00" y="614.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="569.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="569.00" width="65.21" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="567.00" x2="776.33" y2="588.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="583.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.30×</text>
+<text x="726.00" y="603.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="599.00" x2="918.00" y2="599.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="594.00" x2="857.00" y2="604.00" stroke="#707b84" stroke-width="1"/>
+<text x="928.00" y="603.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="start">0.0%</text>
+<text x="1092.00" y="603.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">0 → 0</text>
+<text x="726.00" y="617.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="613.00" x2="918.00" y2="613.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="608.00" x2="857.00" y2="618.00" stroke="#707b84" stroke-width="1"/>
+<text x="928.00" y="617.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="start">0.0%</text>
+<text x="726.00" y="631.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="627.00" x2="918.00" y2="627.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="622.00" x2="857.00" y2="632.00" stroke="#707b84" stroke-width="1"/>
+<text x="928.00" y="631.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="start">0.0%</text>
+<line x1="576.00" y1="641.00" x2="1092.00" y2="641.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="662.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">RGBA opaque</text>
+<text x="576.00" y="680.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">36.1 → 45.3</text>
+<text x="576.00" y="693.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="648.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="648.00" width="63.13" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="646.00" x2="776.33" y2="667.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="662.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.25×</text>
+<text x="726.00" y="682.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="678.00" x2="918.00" y2="678.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="673.00" x2="857.00" y2="683.00" stroke="#707b84" stroke-width="1"/>
+<rect x="842.36" y="675.00" width="14.64" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="682.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-24.0%</text>
+<text x="1092.00" y="682.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">25 → 19</text>
+<text x="726.00" y="696.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="692.00" x2="918.00" y2="692.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="687.00" x2="857.00" y2="697.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="689.00" width="0.78" height="6.00" rx="0.39230615709682704" fill="#a2686d" opacity="1"/>
+<text x="928.00" y="696.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+1.3%</text>
+<text x="726.00" y="710.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="706.00" x2="918.00" y2="706.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="701.00" x2="857.00" y2="711.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.86" y="703.00" width="0.14" height="6.00" rx="0.07031876503608708" fill="#45836c" opacity="1"/>
+<text x="928.00" y="710.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.2%</text>
+<line x1="576.00" y1="720.00" x2="1092.00" y2="720.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="741.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">NRGBA opaque</text>
+<text x="576.00" y="759.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">35.8 → 44.8</text>
+<text x="576.00" y="772.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="727.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="727.00" width="62.91" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="725.00" x2="776.33" y2="746.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="741.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.25×</text>
+<text x="726.00" y="761.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="757.00" x2="918.00" y2="757.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="752.00" x2="857.00" y2="762.00" stroke="#707b84" stroke-width="1"/>
+<rect x="842.36" y="754.00" width="14.64" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="761.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-24.0%</text>
+<text x="1092.00" y="761.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">25 → 19</text>
+<text x="726.00" y="775.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="771.00" x2="918.00" y2="771.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="766.00" x2="857.00" y2="776.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="768.00" width="0.78" height="6.00" rx="0.39234744335646976" fill="#a2686d" opacity="1"/>
+<text x="928.00" y="775.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+1.3%</text>
+<text x="726.00" y="789.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="785.00" x2="918.00" y2="785.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="780.00" x2="857.00" y2="790.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.86" y="782.00" width="0.14" height="6.00" rx="0.07031876503608708" fill="#45836c" opacity="1"/>
+<text x="928.00" y="789.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.2%</text>
+<line x1="576.00" y1="799.00" x2="1092.00" y2="799.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="820.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">NRGBA</text>
+<text x="576.00" y="838.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">28.4 → 35.0</text>
+<text x="576.00" y="851.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="806.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="806.00" width="62.12" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="804.00" x2="776.33" y2="825.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="820.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.23×</text>
+<text x="726.00" y="840.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="836.00" x2="918.00" y2="836.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="831.00" x2="857.00" y2="841.00" stroke="#707b84" stroke-width="1"/>
+<rect x="842.36" y="833.00" width="14.64" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="840.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-24.0%</text>
+<text x="1092.00" y="840.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">25 → 19</text>
+<text x="726.00" y="854.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="850.00" x2="918.00" y2="850.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="845.00" x2="857.00" y2="855.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="847.00" width="0.80" height="6.00" rx="0.3980105388917399" fill="#a2686d" opacity="1"/>
+<text x="928.00" y="854.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+1.3%</text>
+<text x="726.00" y="868.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="864.00" x2="918.00" y2="864.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="859.00" x2="857.00" y2="869.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.97" y="861.00" width="0.03" height="6.00" rx="0.014923182307465643" fill="#45836c" opacity="1"/>
+<text x="928.00" y="868.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.05%</text>
+<line x1="576.00" y1="878.00" x2="1092.00" y2="878.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="899.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">Gray</text>
+<text x="576.00" y="917.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">111.1 → 137.8</text>
+<text x="576.00" y="930.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="885.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="885.00" width="61.84" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="883.00" x2="776.33" y2="904.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="899.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.23×</text>
+<text x="726.00" y="919.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="915.00" x2="918.00" y2="915.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="910.00" x2="857.00" y2="920.00" stroke="#707b84" stroke-width="1"/>
+<rect x="842.36" y="912.00" width="14.64" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="919.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-24.0%</text>
+<text x="1092.00" y="919.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">25 → 19</text>
+<text x="726.00" y="933.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="929.00" x2="918.00" y2="929.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="924.00" x2="857.00" y2="934.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="926.00" width="0.78" height="6.00" rx="0.3917499243927445" fill="#a2686d" opacity="1"/>
+<text x="928.00" y="933.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+1.3%</text>
+<text x="726.00" y="947.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="943.00" x2="918.00" y2="943.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="938.00" x2="857.00" y2="948.00" stroke="#707b84" stroke-width="1"/>
+<text x="928.00" y="947.00" font-size="11" fill="#707b84" font-weight="700" text-anchor="start">0.0%</text>
+<line x1="576.00" y1="957.00" x2="1092.00" y2="957.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<text x="576.00" y="978.00" font-size="14" fill="#7a7a7a" font-weight="700" text-anchor="start">RGBA</text>
+<text x="576.00" y="996.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">20.3 → 24.8</text>
+<text x="576.00" y="1009.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="start">MPix/s</text>
+<rect x="726.00" y="964.00" width="302.00" height="17.00" rx="3" fill="#a0a7ae" opacity="0.12"/>
+<rect x="726.00" y="964.00" width="61.49" height="17.00" rx="3" fill="#5b7e90" opacity="1"/>
+<line x1="776.33" y1="962.00" x2="776.33" y2="983.00" stroke="#707b84" stroke-width="1.25" stroke-dasharray="3 3"/>
+<text x="1092.00" y="978.00" font-size="15" fill="#5b7e90" font-weight="700" text-anchor="end">1.22×</text>
+<text x="726.00" y="998.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">allocs</text>
+<line x1="796.00" y1="994.00" x2="918.00" y2="994.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="989.00" x2="857.00" y2="999.00" stroke="#707b84" stroke-width="1"/>
+<rect x="842.36" y="991.00" width="14.64" height="6.00" rx="1" fill="#45836c" opacity="1"/>
+<text x="928.00" y="998.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-24.0%</text>
+<text x="1092.00" y="998.00" font-size="10" fill="#707b84" font-weight="400" text-anchor="end">25 → 19</text>
+<text x="726.00" y="1012.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">memory</text>
+<line x1="796.00" y1="1008.00" x2="918.00" y2="1008.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="1003.00" x2="857.00" y2="1013.00" stroke="#707b84" stroke-width="1"/>
+<rect x="857.00" y="1005.00" width="0.80" height="6.00" rx="0.3979832802052923" fill="#a2686d" opacity="1"/>
+<text x="928.00" y="1012.00" font-size="11" fill="#a2686d" font-weight="700" text-anchor="start">+1.3%</text>
+<text x="726.00" y="1026.00" font-size="11" fill="#707b84" font-weight="400" text-anchor="start">PNG size</text>
+<line x1="796.00" y1="1022.00" x2="918.00" y2="1022.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="857.00" y1="1017.00" x2="857.00" y2="1027.00" stroke="#707b84" stroke-width="1"/>
+<rect x="856.99" y="1019.00" width="0.01" height="6.00" rx="0.006681646908602901" fill="#45836c" opacity="1"/>
+<text x="928.00" y="1026.00" font-size="11" fill="#45836c" font-weight="700" text-anchor="start">-0.02%</text>
+<line x1="576.00" y1="1036.00" x2="1092.00" y2="1036.00" stroke="#a0a7ae" stroke-width="0.5"/>
+<line x1="560.00" y1="101.00" x2="560.00" y2="1049.00" stroke="#a0a7ae" stroke-width="0.7"/>
+<line x1="28.00" y1="1076.00" x2="1092.00" y2="1076.00" stroke="#a0a7ae" stroke-width="1"/>
+<text x="28.00" y="1096.00" font-size="12" fill="#707b84" font-weight="400" text-anchor="start">Speedup: stdlib / optimized runtime. Thin bars: resource change, −100% … 0 … +100% (left = less; bars clipped).</text>
+<text x="28.00" y="1116.00" font-size="12" fill="#707b84" font-weight="400" text-anchor="start">Median of 6 samples per benchmark · AMD Ryzen 9 5950X · amd64 · memory = allocated B/op · see benchstat for significance.</text>
 </g></svg>
