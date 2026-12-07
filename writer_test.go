@@ -30,6 +30,17 @@ type failingWriter struct {
 	err     error // returned after the limit
 }
 
+// dimensionTestImage exposes oversized bounds without allocating pixel data.
+type dimensionTestImage struct {
+	bounds  image.Rectangle
+	atCalls int
+}
+
+// dimensionTestPool records buffer requests made during validation.
+type dimensionTestPool struct {
+	getCalls int
+}
+
 // Write accepts data up to the configured limit, then returns the configured error.
 func (w *failingWriter) Write(p []byte) (int, error) {
 	if w.written >= w.limit {
@@ -38,17 +49,12 @@ func (w *failingWriter) Write(p []byte) (int, error) {
 
 	n := min(len(p), w.limit-w.written)
 	w.written += n
+
 	if n != len(p) {
 		return n, w.err
 	}
 
 	return n, nil
-}
-
-// dimensionTestImage exposes oversized bounds without allocating pixel data.
-type dimensionTestImage struct {
-	bounds  image.Rectangle
-	atCalls int
 }
 
 // At counts pixel reads to verify dimension checks run before image scans.
@@ -66,11 +72,6 @@ func (m *dimensionTestImage) Bounds() image.Rectangle {
 // ColorModel selects the grayscale encoder path without an opacity scan.
 func (*dimensionTestImage) ColorModel() color.Model {
 	return color.GrayModel
-}
-
-// dimensionTestPool records buffer requests made during validation.
-type dimensionTestPool struct {
-	getCalls int
 }
 
 // Get counts calls and provides no reusable buffer.
@@ -326,6 +327,7 @@ func TestSubImage(t *testing.T) {
 	}
 }
 
+// TestEncodeDimensionOverflow rejects dimensions that exceed PNG limits before scanning pixels.
 func TestEncodeDimensionOverflow(t *testing.T) {
 	if strconv.IntSize != 64 {
 		t.Skip("the oversized PNG dimension requires 64-bit int")
@@ -334,24 +336,31 @@ func TestEncodeDimensionOverflow(t *testing.T) {
 	width := int64(1) << 31
 	img := &dimensionTestImage{bounds: image.Rect(0, 0, int(width), 1)}
 	pool := &dimensionTestPool{}
+
 	var output bytes.Buffer
 
 	err := (&Encoder{BufferPool: pool}).Encode(&output, img)
+
 	var unsupported UnsupportedError
+
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("Encode error = %v, want UnsupportedError", err)
 	}
+
 	if img.atCalls != 0 {
 		t.Errorf("At called %d times, want no pixel reads", img.atCalls)
 	}
+
 	if pool.getCalls != 0 {
 		t.Errorf("BufferPool.Get called %d times, want no buffer request", pool.getCalls)
 	}
+
 	if output.Len() != 0 {
 		t.Errorf("wrote %d bytes before rejecting the image, want 0", output.Len())
 	}
 }
 
+// TestRowBufferSizeBoundary verifies row and scratch buffer size limits.
 func TestRowBufferSizeBoundary(t *testing.T) {
 	maxInt := int(^uint(0) >> 1)
 	width := maxInt / 128
@@ -360,25 +369,31 @@ func TestRowBufferSizeBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("rowBufferSize(%d, 8): %v", width, err)
 	}
+
 	if rowSize != width+1 {
 		t.Errorf("row size = %d, want %d", rowSize, width+1)
 	}
+
 	if want := rowSize * (nFilter + 1); totalSize != want {
 		t.Errorf("scratch size = %d, want %d", totalSize, want)
 	}
 
 	_, _, err = rowBufferSize(width+1, 8)
+
 	var unsupported UnsupportedError
+
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("rowBufferSize(%d, 8) error = %v, want UnsupportedError", width+1, err)
 	}
 }
 
+// TestPNGChunkLengthBoundary verifies PNG's 31-bit chunk length limit.
 func TestPNGChunkLengthBoundary(t *testing.T) {
 	limit := int(maxChunkLength)
 	if got, ok := pngChunkLength(limit); !ok || got != maxChunkLength {
 		t.Fatalf("pngChunkLength(%d) = %d, %t; want %d, true", limit, got, ok, maxChunkLength)
 	}
+
 	if strconv.IntSize == 64 {
 		if _, ok := pngChunkLength(limit + 1); ok {
 			t.Errorf("pngChunkLength(%d) accepted a length above the PNG limit", limit+1)
@@ -386,6 +401,7 @@ func TestPNGChunkLengthBoundary(t *testing.T) {
 	}
 }
 
+// TestAdvancedEncoderBufferSizeLimit rejects IDAT buffer sizes above PNG's chunk limit.
 func TestAdvancedEncoderBufferSizeLimit(t *testing.T) {
 	if strconv.IntSize != 64 {
 		t.Skip("a BufferSize above the PNG chunk limit requires 64-bit int")
@@ -393,13 +409,17 @@ func TestAdvancedEncoderBufferSizeLimit(t *testing.T) {
 
 	bufferSize := int64(maxChunkLength) + 1
 	img := image.NewGray(image.Rect(0, 0, 1, 1))
+
 	var output bytes.Buffer
 
 	err := (&AdvancedEncoder{BufferSize: int(bufferSize)}).Encode(&output, img)
+
 	var unsupported UnsupportedError
+
 	if !errors.As(err, &unsupported) {
 		t.Fatalf("Encode error = %v, want UnsupportedError", err)
 	}
+
 	if output.Len() != 0 {
 		t.Errorf("wrote %d bytes before rejecting BufferSize", output.Len())
 	}
@@ -627,6 +647,7 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 
 	checkReleased := func() {
 		t.Helper()
+
 		buffer := (*encoder)(p.b)
 		if buffer.m != nil || buffer.w != nil || buffer.err != nil {
 			t.Error("pooled encoder retained per-call references")
@@ -639,42 +660,51 @@ func TestEncoderBufferSizeWithPool(t *testing.T) {
 		limit: len(pngHeader) + 25,
 		err:   writeErr,
 	}
+
 	if err := (&AdvancedEncoder{
 		Encoder:    Encoder{BufferPool: &p},
 		BufferSize: smallSize,
 	}).Encode(failed, m); !errors.Is(err, writeErr) {
 		t.Fatalf("failed encode error = %v, want %v", err, writeErr)
 	}
+
 	checkReleased()
 
 	var recovered bytes.Buffer
+
 	if err := (&AdvancedEncoder{
 		Encoder:    Encoder{BufferPool: &p},
 		BufferSize: largeSize,
 	}).Encode(&recovered, m); err != nil {
 		t.Fatalf("encode after writer error: %v", err)
 	}
+
 	if !bytes.Equal(recovered.Bytes(), ref.Bytes()) {
 		t.Error("pooled encode after writer error differs from reference")
 	}
+
 	checkReleased()
 
 	var bestSpeed, bestSpeedRef bytes.Buffer
+
 	if err := (&AdvancedEncoder{
 		Encoder:    Encoder{BufferPool: &p, CompressionLevel: BestSpeed},
 		BufferSize: largeSize,
 	}).Encode(&bestSpeed, m); err != nil {
 		t.Fatalf("pooled encode after compression level change: %v", err)
 	}
+
 	if err := (&AdvancedEncoder{
 		Encoder:    Encoder{CompressionLevel: BestSpeed},
 		BufferSize: largeSize,
 	}).Encode(&bestSpeedRef, m); err != nil {
 		t.Fatalf("reference encode after compression level change: %v", err)
 	}
+
 	if !bytes.Equal(bestSpeed.Bytes(), bestSpeedRef.Bytes()) {
 		t.Error("pooled encode after compression level change differs from reference")
 	}
+
 	checkReleased()
 }
 

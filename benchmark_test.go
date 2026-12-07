@@ -123,6 +123,7 @@ func BenchmarkEncodeGrayWithBufferPool(b *testing.B) {
 	implementation := benchmarkImplementationFor(b)
 
 	var encode func(io.Writer, image.Image) error
+
 	if implementation.stdlib {
 		encoder := &stdpng.Encoder{BufferPool: &stdlibBufferPool{}}
 		encode = encoder.Encode
@@ -304,6 +305,7 @@ func benchmarkImplementationFor(b *testing.B) benchmarkImplementation {
 
 	default:
 		b.Fatalf("invalid PNG_BENCH_IMPL %q: want stdlib or optimized", implementation)
+
 		return benchmarkImplementation{}
 	}
 }
@@ -311,6 +313,7 @@ func benchmarkImplementationFor(b *testing.B) benchmarkImplementation {
 // benchmarkDecode measures fixture decoding throughput with the selected implementation.
 func benchmarkDecode(b *testing.B, filename string) {
 	implementation := benchmarkImplementationFor(b)
+
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		b.Fatal(err)
@@ -322,6 +325,7 @@ func benchmarkDecode(b *testing.B, filename string) {
 	}
 
 	pixelsPerOperation := cfg.Width * cfg.Height
+
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -336,12 +340,14 @@ func benchmarkDecode(b *testing.B, filename string) {
 // benchmarkDecodeImage uses a standard-library encoded fixture for both implementations.
 func benchmarkDecodeImage(b *testing.B, img image.Image) {
 	var encoded bytes.Buffer
+
 	if err := stdpng.Encode(&encoded, img); err != nil {
 		b.Fatal(err)
 	}
 
 	implementation := benchmarkImplementationFor(b)
 	pixelsPerOperation := img.Bounds().Dx() * img.Bounds().Dy()
+
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -366,11 +372,14 @@ func benchmarkEncodeWith(
 	encode func(io.Writer, image.Image) error,
 ) {
 	var output bytes.Buffer
+
 	if err := encode(&output, img); err != nil {
 		b.Fatal(err)
 	}
+
 	pngSize := output.Len()
 	pixelsPerOperation := img.Bounds().Dx() * img.Bounds().Dy()
+
 	b.ReportAllocs()
 
 	for b.Loop() {
@@ -386,6 +395,7 @@ func benchmarkEncodeWith(
 // benchmarkGray returns the shared deterministic input for the Gray encode flows.
 func benchmarkGray() *image.Gray {
 	const width, height = 640, 480
+
 	img := image.NewGray(image.Rect(0, 0, width, height))
 
 	for y := range height {
@@ -445,12 +455,13 @@ func fillBenchmarkNRGBA(img *image.NRGBA) {
 	)
 
 	alpha := [4]uint8{alpha0, alpha1, alpha2, alpha3}
+
 	for y := range img.Rect.Dy() {
 		for x := range width {
 			img.SetNRGBA(x, y, color.NRGBA{
 				R: uint8(x*3 + y*5),
 				G: uint8(x*7 + y*11),
-				B: uint8(x*13 + y*17),
+				B: uint8((x*13 + y*17) & 0xff),
 				A: alpha[(x/16+y/8)%len(alpha)],
 			})
 		}
@@ -464,7 +475,7 @@ func fillBenchmarkOpaque(pix []byte, stride, width, height int) {
 			offset := y*stride + x*4
 			pix[offset+0] = uint8(x*3 + y*5)
 			pix[offset+1] = uint8(x*7 + y*11)
-			pix[offset+2] = uint8(x*13 + y*17)
+			pix[offset+2] = uint8((x*13 + y*17) & 0xff)
 			pix[offset+3] = 0xff
 		}
 	}

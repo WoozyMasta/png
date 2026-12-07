@@ -151,8 +151,8 @@ func (e *encoder) writeChunk(b []byte, name string) {
 // writeIHDR writes the image header chunk from the encoder's image metadata.
 func (e *encoder) writeIHDR() {
 	b := e.m.Bounds()
-	width := uint32(b.Dx())
-	height := uint32(b.Dy())
+	width := uint32(b.Dx())  //nolint:gosec // G115: encode validates PNG dimensions before writeIHDR.
+	height := uint32(b.Dy()) //nolint:gosec // G115: encode validates PNG dimensions before writeIHDR.
 
 	binary.BigEndian.PutUint32(e.tmp[0:4], width)
 	binary.BigEndian.PutUint32(e.tmp[4:8], height)
@@ -886,8 +886,10 @@ func rowBufferSize(width, bitsPerPixel int) (int, int, error) {
 	}
 
 	const maxInt64 = int64(1<<63 - 1)
+
 	width64 := int64(width)
 	bitsPerPixel64 := int64(bitsPerPixel)
+
 	if width64 > (maxInt64-7)/bitsPerPixel64 {
 		return 0, 0, UnsupportedError("image row size exceeds platform limits")
 	}
@@ -895,12 +897,14 @@ func rowBufferSize(width, bitsPerPixel int) (int, int, error) {
 	pixelRowSize := (width64*bitsPerPixel64 + 7) / 8
 	rowSize := pixelRowSize + 1
 	filterCount := int64(nFilter + 1)
+
 	if rowSize > maxInt64/filterCount {
 		return 0, 0, UnsupportedError("image row size exceeds platform limits")
 	}
 
 	totalSize := rowSize * filterCount
 	maxInt := int64(int(^uint(0) >> 1))
+
 	if pixelRowSize > maxInt/128 || rowSize > maxInt || totalSize > maxInt {
 		return 0, 0, UnsupportedError("image row size exceeds platform limits")
 	}
@@ -917,9 +921,11 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 	if mw <= 0 || mh <= 0 || mw >= 1<<32 || mh >= 1<<32 {
 		return FormatError("invalid image size: " + strconv.FormatInt(mw, 10) + "x" + strconv.FormatInt(mh, 10))
 	}
+
 	if mw > 1<<31-1 || mh > 1<<31-1 {
 		return UnsupportedError("image dimensions exceed PNG limits")
 	}
+
 	if bufferSize > int(maxChunkLength) {
 		return UnsupportedError("IDAT buffer size exceeds PNG chunk limit")
 	}
@@ -932,6 +938,7 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 	}
 
 	cb := 0
+
 	if pal != nil {
 		if len(pal) <= 2 {
 			cb = cbP1
@@ -967,19 +974,23 @@ func encode(w io.Writer, m image.Image, level CompressionLevel, pool EncoderBuff
 	}
 
 	bitsPerPixel := bitsPerPixelFor(cb)
+
 	rowSize, totalSize, err := rowBufferSize(int(mw), bitsPerPixel)
 	if err != nil {
 		return err
 	}
 
 	var e *encoder
+
 	if pool != nil {
 		buffer := pool.Get()
 		e = (*encoder)(buffer)
 	}
+
 	if e == nil {
 		e = &encoder{}
 	}
+
 	if pool != nil {
 		defer func() {
 			e.m = nil

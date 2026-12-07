@@ -186,6 +186,7 @@ func (d *decoder) Read(p []byte) (int, error) {
 		if string(d.tmp[4:8]) != "IDAT" {
 			return 0, FormatError("not enough pixel data")
 		}
+
 		if err := validateChunkLength(d.idatLength); err != nil {
 			return 0, err
 		}
@@ -1186,15 +1187,6 @@ func (d *decoder) parseChunk(configOnly bool) error {
 	return d.verifyChecksum()
 }
 
-// validateChunkLength rejects payload lengths that exceed the PNG chunk limit.
-func validateChunkLength(length uint32) error {
-	if length > maxChunkLength {
-		return FormatError(fmt.Sprintf("Bad chunk length: %d", length))
-	}
-
-	return nil
-}
-
 // verifyChecksum compares the stored checksum with the accumulated chunk CRC.
 func (d *decoder) verifyChecksum() error {
 	if _, err := io.ReadFull(d.r, d.tmp[:4]); err != nil {
@@ -1328,6 +1320,15 @@ func DecodeConfig(r io.Reader) (image.Config, error) {
 		Width:      d.width,
 		Height:     d.height,
 	}, nil
+}
+
+// validateChunkLength rejects payload lengths that exceed the PNG chunk limit.
+func validateChunkLength(length uint32) error {
+	if length > maxChunkLength {
+		return FormatError(fmt.Sprintf("Bad chunk length: %d", length))
+	}
+
+	return nil
 }
 
 // init registers the PNG format with the image package.

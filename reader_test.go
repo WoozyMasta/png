@@ -463,10 +463,12 @@ func TestUnknownChunkLengthUnderflow(t *testing.T) {
 	}
 }
 
+// TestOversizedIDATChunkLength rejects IDAT lengths above PNG's chunk limit.
 func TestOversizedIDATChunkLength(t *testing.T) {
 	ihdr := make([]byte, 13)
 	binary.BigEndian.PutUint32(ihdr[0:4], 1)
 	binary.BigEndian.PutUint32(ihdr[4:8], 1)
+
 	ihdr[8] = 8
 
 	prefix := append([]byte(pngHeader), pngChunk("IHDR", ihdr)...)
@@ -492,7 +494,9 @@ func TestOversizedIDATChunkLength(t *testing.T) {
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := Decode(bytes.NewReader(tc.data))
+
 			var formatErr FormatError
+
 			if !errors.As(err, &formatErr) || !strings.Contains(err.Error(), "Bad chunk length: 2147483648") {
 				t.Fatalf("Decode error = %v, want oversized chunk length", err)
 			}
