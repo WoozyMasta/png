@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 -->
 
-## Unreleased
+## [1.3.0][] - 2026-12-07
 
 ### Changed
 
@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning][].
 * Paletted and uncompressed PNG encoding uses less temporary memory.
 * Partial-alpha RGBA64 encoding avoids per-pixel allocations,
   and packed palettes encode faster.
+* Minimum Go version raised from 1.24 to 1.25,
+  following the klauspost/compress dependency update.
 
 ### Fixed
 
@@ -40,6 +42,8 @@ and this project adheres to [Semantic Versioning][].
 ### Removed
 
 * Runtime SSSE3 detection no longer depends on `golang.org/x/sys`.
+
+[1.3.0]: https://github.com/WoozyMasta/png/compare/v1.2.0...v1.3.0
 
 ## [1.2.0][] - 2026-07-15
 
