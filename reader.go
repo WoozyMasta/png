@@ -123,7 +123,6 @@ type Decoder struct {
 type decoder struct {
 	r             io.Reader
 	img           image.Image
-	crc           uint32
 	bufferPool    DecoderBufferPool
 	palette       color.Palette
 	width, height int
@@ -131,6 +130,7 @@ type decoder struct {
 	cb            int
 	stage         int
 	interlace     int
+	crc           uint32
 	idatLength    uint32
 	tmp           [3 * 256]byte
 	transparent   [6]byte
