@@ -21,11 +21,15 @@ endif
 
 .NOTPARALLEL:
 
-.PHONY: check-fast check ci
+.PHONY: check-fast check ci ci-debian
 
 check-fast: generate markdown-lint verify tidy vet align-fix lint-fix test test-pure test-386 test-pure-386
 check: check-fast test-race test-pure-race vulncheck fuzz
 ci: download tools-ci generate-check verify tidy-check vulncheck vet align lint test-all
+
+ci-debian:
+	MSYS_NO_PATHCONV=1 docker run --rm -v "$(CURDIR):/ci" -w /ci docker.io/golang:1-trixie \
+		sh -c 'make ci'
 
 .PHONY: generate generate-check
 
